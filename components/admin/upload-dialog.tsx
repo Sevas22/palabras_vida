@@ -80,8 +80,10 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
       return
     }
 
+    // Fuera del try: si algo falla después de subir, hay que poder borrarlo.
+    let storagePath: string | undefined
+
     try {
-      let storagePath: string | undefined
       let kind = probe?.kind ?? 'audio'
 
       if (file) {
@@ -133,8 +135,19 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
       router.refresh()
       setTimeout(onClose, 1200)
     } catch (caught) {
+      // El archivo ya está en el bucket pero no hay fila que lo represente:
+      // lo quitamos para no dejar basura que nadie podría borrar después.
+      if (storagePath) {
+        await fetch('/api/admin/upload-url', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storagePath }),
+        }).catch(() => {})
+      }
+
       setError((caught as Error).message)
       setStage('idle')
+      setProgress(0)
     }
   }
 

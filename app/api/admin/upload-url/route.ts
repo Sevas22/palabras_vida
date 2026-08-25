@@ -76,3 +76,38 @@ export async function POST(request: Request) {
     kind,
   })
 }
+
+/**
+ * Borra un archivo recién subido cuyo registro en la base de datos falló.
+ *
+ * Sin esto, un fallo entre la subida y el INSERT deja el archivo ocupando
+ * espacio para siempre: nadie lo ve en el sitio y nadie puede borrarlo desde
+ * el panel, porque no existe la fila que lo representa.
+ */
+export async function DELETE(request: Request) {
+  if (!(await hasValidSession())) {
+    return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
+  }
+
+  let storagePath: unknown
+  try {
+    storagePath = (await request.json())?.storagePath
+  } catch {
+    return NextResponse.json({ error: 'Petición inválida.' }, { status: 400 })
+  }
+
+  // Solo rutas con la forma que genera este endpoint: evita que un fallo
+  // (o una petición manipulada) borre cualquier otra cosa del bucket.
+  if (typeof storagePath !== 'string' || !/^(audio|video)\/\d{4}\/[\w.-]+$/.test(storagePath)) {
+    return NextResponse.json({ error: 'Ruta no válida.' }, { status: 400 })
+  }
+
+  const { error } = await createStorageClient().storage.from(MEDIA_BUCKET).remove([storagePath])
+
+  if (error) {
+    console.error('[upload-url] no se pudo limpiar el huérfano:', storagePath, error.message)
+    return NextResponse.json({ error: describeStorageError(error.message) }, { status: 502 })
+  }
+
+  return NextResponse.json({ ok: true })
+}

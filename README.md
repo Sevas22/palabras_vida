@@ -194,6 +194,16 @@ puede escribir en el bucket.
 Revisa `DATABASE_URL` y que hayas corrido `pnpm db:migrate`. El sitio público
 sigue en pie durante un corte: muestra los estados vacíos en vez de caerse.
 
+**`password authentication failed for user 'neondb_owner'` de forma intermitente**
+No es la contraseña. Neon en plan gratuito suspende el cómputo tras unos minutos
+sin uso, y al despertar su pooler devuelve ese error engañoso. La capa de datos
+reintenta hasta 3 veces con espera creciente, así que normalmente ni lo notas.
+Si el mensaje es constante y no intermitente, ahí sí revisa la contraseña.
+
+> Solo se reintentan errores que garantizan que la consulta nunca llegó a
+> Postgres. Un corte a media consulta no se reintenta: el INSERT pudo haberse
+> ejecutado y reintentarlo duplicaría contenido.
+
 **El archivo pesa más del límite**
 El plan gratuito de Supabase corta en 50 MB por archivo. Ver la sección de
 límites más arriba.
