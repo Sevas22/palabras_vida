@@ -3,7 +3,15 @@ import { hasValidSession } from '@/lib/auth'
 import { createStorageClient, describeStorageError, storageConfigError } from '@/lib/supabase-admin'
 import { MEDIA_BUCKET } from '@/lib/storage'
 import { maxUploadBytes, slugify } from '@/lib/content'
-import { extensionOf, isAllowedImage, isAllowedMime, kindFromMime, MAX_IMAGE_BYTES } from '@/lib/media'
+import {
+  extensionOf,
+  isAllowedDocument,
+  isAllowedImage,
+  isAllowedMime,
+  kindFromMime,
+  MAX_DOCUMENT_BYTES,
+  MAX_IMAGE_BYTES,
+} from '@/lib/media'
 
 /**
  * Emite una URL firmada para que el navegador suba el archivo DIRECTO a
@@ -27,8 +35,15 @@ export async function POST(request: Request) {
     mimeType?: string
     sizeBytes?: number
     title?: string
-    /** 'cover' para la portada del mensaje; por defecto, el audio o video. */
-    purpose?: 'media' | 'cover'
+    /**
+     * Qué se sube y, con ello, dónde aterriza y qué formatos valen:
+     *   media     audio o video de la prédica
+     *   cover     portada del mensaje
+     *   poster    afiche de un evento
+     *   resource  documento descargable
+     *   image     imagen de la sección Recursos
+     */
+    purpose?: 'media' | 'cover' | 'poster' | 'resource' | 'image'
   }
   try {
     body = await request.json()
@@ -37,36 +52,47 @@ export async function POST(request: Request) {
   }
 
   const { fileName, mimeType, sizeBytes, title, purpose = 'media' } = body
-  const esPortada = purpose === 'cover'
+
+  // Cada propósito trae su validador, su tope y su carpeta.
+  const REGLAS = {
+    media:    { valida: isAllowedMime,     tope: maxUploadBytes(),   carpeta: null,        que: 'El archivo' },
+    cover:    { valida: isAllowedImage,    tope: MAX_IMAGE_BYTES,    carpeta: 'portadas',  que: 'La imagen' },
+    poster:   { valida: isAllowedImage,    tope: MAX_IMAGE_BYTES,    carpeta: 'afiches',   que: 'El afiche' },
+    image:    { valida: isAllowedImage,    tope: MAX_IMAGE_BYTES,    carpeta: 'recursos',  que: 'La imagen' },
+    resource: { valida: isAllowedDocument, tope: MAX_DOCUMENT_BYTES, carpeta: 'recursos',  que: 'El documento' },
+  } as const
+
+  const regla = REGLAS[purpose] ?? REGLAS.media
 
   if (!fileName || !mimeType || typeof sizeBytes !== 'number') {
     return NextResponse.json({ error: 'Faltan datos del archivo.' }, { status: 400 })
   }
 
-  const permitido = esPortada ? isAllowedImage(mimeType) : isAllowedMime(mimeType)
-  if (!permitido) {
+  if (!regla.valida(mimeType)) {
+    const sugerencia =
+      purpose === 'resource'
+        ? 'Usa pdf, doc o docx.'
+        : purpose === 'media'
+          ? 'Usa mp3, m4a, mp4, mov, wav u ogg.'
+          : 'Usa jpg, png o webp.'
     return NextResponse.json(
-      {
-        error: esPortada
-          ? `Formato de imagen no permitido (${mimeType}). Usa jpg, png o webp.`
-          : `Formato no permitido (${mimeType}). Usa mp3, m4a, mp4, mov, wav u ogg.`,
-      },
+      { error: `Formato no permitido (${mimeType}). ${sugerencia}` },
       { status: 415 },
     )
   }
 
-  const limit = esPortada ? MAX_IMAGE_BYTES : maxUploadBytes()
+  const limit = regla.tope
   if (sizeBytes > limit) {
     return NextResponse.json(
       {
-        error: `${esPortada ? 'La imagen' : 'El archivo'} pesa ${(sizeBytes / 1024 / 1024).toFixed(1)} MB y el máximo son ${(limit / 1024 / 1024).toFixed(0)} MB.`,
+        error: `${regla.que} pesa ${(sizeBytes / 1024 / 1024).toFixed(1)} MB y el máximo son ${(limit / 1024 / 1024).toFixed(0)} MB.`,
       },
       { status: 413 },
     )
   }
 
-  const kind = esPortada ? 'audio' : kindFromMime(mimeType)!
-  const carpeta = esPortada ? 'portadas' : kind
+  const kind = purpose === 'media' ? kindFromMime(mimeType)! : 'audio'
+  const carpeta = regla.carpeta ?? kind
   const year = new Date().getFullYear()
   // Sufijo aleatorio: dos prédicas con el mismo título no se pisan.
   const suffix = crypto.randomUUID().slice(0, 8)
@@ -112,7 +138,7 @@ export async function DELETE(request: Request) {
 
   // Solo rutas con la forma que genera este endpoint: evita que un fallo
   // (o una petición manipulada) borre cualquier otra cosa del bucket.
-  if (typeof storagePath !== 'string' || !/^(audio|video|portadas)\/\d{4}\/[\w.-]+$/.test(storagePath)) {
+  if (typeof storagePath !== 'string' || !/^(audio|video|portadas|afiches|recursos)\/\d{4}\/[\w.-]+$/.test(storagePath)) {
     return NextResponse.json({ error: 'Ruta no válida.' }, { status: 400 })
   }
 

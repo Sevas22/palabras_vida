@@ -1,9 +1,19 @@
 'use client'
 
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { CalendarDays, FileText, Library, LogOut } from 'lucide-react'
 import Brand from '@/components/site/brand'
 
+const SECCIONES = [
+  { href: '/admin', label: 'Contenido', icon: Library },
+  { href: '/admin/eventos', label: 'Eventos', icon: CalendarDays },
+  { href: '/admin/recursos', label: 'Recursos', icon: FileText },
+]
+
 export default function AdminSidebar() {
+  const pathname = usePathname()
+
   const logout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' })
     // Recarga completa para vaciar cualquier resto del panel en la caché del router.
@@ -16,16 +26,11 @@ export default function AdminSidebar() {
       <div className="admin-label">Administración</div>
 
       <nav>
-        <button className="active">
-          <Library size={17} /> Contenido
-        </button>
-        {/* Estas secciones todavía no tienen tabla en la base de datos. */}
-        <button disabled title="Próximamente">
-          <CalendarDays size={17} /> Eventos
-        </button>
-        <button disabled title="Próximamente">
-          <FileText size={17} /> Recursos
-        </button>
+        {SECCIONES.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} className={pathname === href ? 'active' : ''}>
+            <Icon size={17} /> {label}
+          </Link>
+        ))}
       </nav>
 
       <div className="sidebar-bottom">

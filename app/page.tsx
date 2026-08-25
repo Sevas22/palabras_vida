@@ -1,18 +1,22 @@
-import { ArrowUpRight, ChevronRight, Clock3, Play } from 'lucide-react'
-import { getPublishedContent } from '@/lib/queries'
-import Brand from '@/components/site/brand'
+import { ArrowUpRight, ChevronRight, Play } from 'lucide-react'
+import { getPublishedContent, getPublishedEvents, getPublishedResources } from '@/lib/queries'
 import PlayerProvider from '@/components/site/player-provider'
 import SiteHeader from '@/components/site/site-header'
+import SiteFooter from '@/components/site/site-footer'
 import VideoSection from '@/components/site/video-section'
 import PodcastSection from '@/components/site/podcast-section'
+import EventsSection from '@/components/site/events-section'
+import ResourcesSection from '@/components/site/resources-section'
 
 // El contenido se refresca cada minuto sin tener que reconstruir el sitio.
 export const revalidate = 60
 
 export default async function Page() {
-  const [videos, podcasts] = await Promise.all([
+  const [videos, podcasts, eventos, recursos] = await Promise.all([
     getPublishedContent('video', 3),
     getPublishedContent('audio', 6),
+    getPublishedEvents(4),
+    getPublishedResources(24),
   ])
 
   return (
@@ -69,36 +73,9 @@ export default async function Page() {
         <VideoSection items={videos} />
         <PodcastSection items={podcasts} />
 
-        <section id="eventos" className="events-section wrap">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">
-                <span /> Próximamente
-              </p>
-              <h2>Encuéntranos en comunidad</h2>
-            </div>
-          </div>
-          <div className="event-card">
-            <div className="event-date">
-              <strong>24</strong>
-              <span>
-                AGO
-                <br />
-                2026
-              </span>
-            </div>
-            <div>
-              <p className="event-type">Reunión presencial</p>
-              <h3>Domingo de Palabra</h3>
-              <p className="muted">
-                <Clock3 size={15} /> 10:00 AM · Auditorio principal
-              </p>
-            </div>
-            <a className="button button-outline" href="#contacto">
-              Más información <ArrowUpRight size={15} />
-            </a>
-          </div>
-        </section>
+        <EventsSection items={eventos} />
+
+        <ResourcesSection items={recursos.slice(0, 3)} total={recursos.length} />
 
         <section id="nosotros" className="about-section">
           <div className="wrap about-grid">
@@ -125,26 +102,7 @@ export default async function Page() {
           </div>
         </section>
 
-        <footer id="contacto" className="footer">
-          <div className="wrap footer-top">
-            <Brand compact />
-            <p>
-              Una palabra para tu vida,
-              <br />
-              cada día.
-            </p>
-            <div className="footer-links">
-              <a href="mailto:hola@palabrasdevida.org">hola@palabrasdevida.org</a>
-              <a href="https://youtube.com/@PDVPalabrasDeVida" target="_blank" rel="noreferrer">
-                YouTube <ArrowUpRight size={13} />
-              </a>
-            </div>
-          </div>
-          <div className="wrap footer-bottom">
-            <span>© 2026 Palabras de Vida</span>
-            <span>Hecho con fe y propósito</span>
-          </div>
-        </footer>
+        <SiteFooter />
       </main>
     </PlayerProvider>
   )

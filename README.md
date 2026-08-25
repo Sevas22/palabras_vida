@@ -96,6 +96,46 @@ archivo del almacenamiento).
 
 ---
 
+## Eventos
+
+Un evento es puntual (*"el 12 de diciembre"*) o recurrente (*"cada domingo a
+las 10"*, *"el día 15 de cada mes"*). Se guarda **la regla, no las
+ocurrencias**: generar una fila por cada domingo del año llenaría la tabla de
+ruido y habría que ir creando más cada temporada. La próxima fecha se calcula
+al mostrar.
+
+Los eventos puntuales desaparecen del sitio pasadas 36 horas de su fecha; los
+recurrentes siempre tienen una próxima vez.
+
+> La zona horaria está fija en `America/Bogota` ([lib/events.ts](lib/events.ts)).
+> El servidor de Vercel corre en UTC, y calcular "el próximo domingo a las 10"
+> con su reloj dejaría los eventos cinco horas corridos. Si la comunidad se
+> muda de país, ese es el único valor a cambiar.
+
+Cada evento admite además un afiche, un lugar y un enlace de inscripción que
+lleva a un formulario externo.
+
+## Recursos
+
+Cuatro formas de compartir material, cada una con su propio formulario:
+
+| Tipo | Qué es | Cómo lo recibe el visitante |
+|---|---|---|
+| **Documento** | PDF o Word, hasta 20 MB | Se descarga |
+| **Enlace** | Spotify, un plan de lectura, un formulario | Abre en otra pestaña |
+| **Lectura** | Un devocional escrito en el panel | Se lee en `/recursos/<slug>` |
+| **Imagen** | Un versículo gráfico, un afiche | Se abre a tamaño completo |
+
+Los recursos aparecen en dos lugares: un adelanto de tres en la portada y la
+lista completa en [`/recursos`](/recursos), agrupada por categoría. Marcar uno
+como **destacado** lo sube al principio.
+
+> El texto de una lectura se guarda como texto plano y se muestra partiendo por
+> líneas en blanco, no interpretando HTML. Es a propósito: permitir marcado
+> abriría la puerta a inyectar cualquier cosa en el sitio.
+
+---
+
 ## Límite de tamaño de archivo
 
 El plan **gratuito de Supabase** permite **50 MB por archivo** y 1 GB en total.

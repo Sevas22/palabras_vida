@@ -45,3 +45,19 @@ export function extensionOf(fileName: string) {
   const match = /\.([a-z0-9]{2,5})$/i.exec(fileName)
   return match ? match[1].toLowerCase() : 'bin'
 }
+
+/** Documentos descargables de la sección Recursos. */
+export const DOCUMENT_MIME_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]
+
+export const DOCUMENT_ACCEPT_ATTRIBUTE = DOCUMENT_MIME_TYPES.concat('.pdf', '.doc', '.docx').join(',')
+
+/** Un PDF de estudio no debería acercarse al tope del audio. */
+export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
+
+export function isAllowedDocument(mimeType: string) {
+  return DOCUMENT_MIME_TYPES.includes(mimeType)
+}

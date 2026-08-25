@@ -1,6 +1,8 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { toContentItem, type ContentItem, type ContentKind } from '@/lib/content'
+import { toEventItem, type EventItem } from '@/lib/events'
+import { toResourceItem, type ResourceItem } from '@/lib/resources'
 
 export type AdminStats = {
   total: number
@@ -110,5 +112,90 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
     }
   } catch (error) {
     return { items: [], stats: empty, connectionError: describeDbError((error as Error).message) }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Eventos
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Eventos publicados, ordenados por cuándo vuelven a ocurrir.
+ *
+ * El orden se calcula en JavaScript y no en SQL a propósito: la próxima
+ * fecha de un evento semanal depende de qué día es hoy en Bogotá, y
+ * expresar eso en SQL sería mucho más difícil de leer que ordenar un
+ * puñado de filas en memoria. Una comunidad tiene decenas de eventos,
+ * no millones.
+ */
+export async function getPublishedEvents(limit = 12): Promise<EventItem[]> {
+  try {
+    const rows = await db()`
+      select * from events
+      where status = 'published'
+      order by created_at desc
+    `
+    const ayer = Date.now() - 36 * 60 * 60 * 1000
+
+    return rows
+      .map(toEventItem)
+      // Un evento de fecha única que ya pasó deja de anunciarse; los
+      // recurrentes siempre tienen una próxima vez.
+      .filter((evento) => evento.next && evento.next.sortKey >= ayer)
+      .sort((a, b) => a.next!.sortKey - b.next!.sortKey)
+      .slice(0, limit)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los eventos:', (error as Error).message)
+    return []
+  }
+}
+
+export async function getAdminEvents(): Promise<{ items: EventItem[]; error: string | null }> {
+  try {
+    const rows = await db()`select * from events order by created_at desc`
+    return { items: rows.map(toEventItem), error: null }
+  } catch (error) {
+    return { items: [], error: describeDbError((error as Error).message) }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Recursos
+// ═══════════════════════════════════════════════════════════════════════
+
+export async function getPublishedResources(limit = 24): Promise<ResourceItem[]> {
+  try {
+    const rows = await db()`
+      select * from resources
+      where status = 'published'
+      order by featured desc, published_at desc nulls last
+      limit ${limit}
+    `
+    return rows.map(toResourceItem)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los recursos:', (error as Error).message)
+    return []
+  }
+}
+
+/** Un recurso de texto por su slug, para su página de lectura. */
+export async function getResourceBySlug(slug: string): Promise<ResourceItem | null> {
+  try {
+    const rows = await db()`
+      select * from resources where slug = ${slug} and status = 'published' limit 1
+    `
+    return rows.length > 0 ? toResourceItem(rows[0]) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer el recurso:', (error as Error).message)
+    return null
+  }
+}
+
+export async function getAdminResources(): Promise<{ items: ResourceItem[]; error: string | null }> {
+  try {
+    const rows = await db()`select * from resources order by created_at desc`
+    return { items: rows.map(toResourceItem), error: null }
+  } catch (error) {
+    return { items: [], error: describeDbError((error as Error).message) }
   }
 }
