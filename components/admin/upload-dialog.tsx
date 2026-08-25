@@ -133,7 +133,10 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
     let thumbnailPath: string | undefined
 
     try {
-      const kind = probe?.kind ?? 'audio'
+      // Un enlace de YouTube sin archivo es un video, no un podcast: si no,
+      // una prédica de hora y cuarto termina en la lista de "Escuchar".
+      const esYoutube = /youtube\.com|youtu\.be/i.test(externalUrl)
+      const kind = probe?.kind ?? (!file && esYoutube ? 'video' : 'audio')
 
       // La portada primero: pesa poco y así, si falla, no hemos gastado
       // varios minutos subiendo el audio para nada.

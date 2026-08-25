@@ -33,6 +33,15 @@ export default function MediaPlayer({ item, onClose }: { item: ContentItem; onCl
   const embedUrl = youtubeEmbed(item.external_url)
   const isVideo = item.kind === 'video'
 
+  // Es habitual escribir el mismo texto en título, etiqueta y descripción.
+  // Mostrarlo tres veces llena la ficha de ruido, así que solo va una vez.
+  const igualAlTitulo = (texto: string | null | undefined) =>
+    Boolean(texto) && texto!.trim().toLowerCase() === item.title.trim().toLowerCase()
+
+  const meta = contentMeta(item)
+  const mostrarMeta = !igualAlTitulo(meta)
+  const mostrarDescripcion = item.description && !igualAlTitulo(item.description)
+
   // Cerrar con Escape y bloquear el scroll del fondo mientras el modal está abierto.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -98,6 +107,11 @@ export default function MediaPlayer({ item, onClose }: { item: ContentItem; onCl
 
   return (
     <div className="podcast-modal-backdrop" role="presentation" onClick={onClose}>
+      {/* Fuera del panel: dentro chocaba con la barra superior de YouTube. */}
+      <button className="modal-dismiss" aria-label="Cerrar reproductor" onClick={onClose}>
+        <X size={20} />
+      </button>
+
       <section
         className={`podcast-modal ${isVideo || embedUrl ? 'is-video' : ''}`}
         role="dialog"
@@ -105,10 +119,6 @@ export default function MediaPlayer({ item, onClose }: { item: ContentItem; onCl
         aria-labelledby="player-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="modal-close" aria-label="Cerrar reproductor" onClick={onClose}>
-          <X />
-        </button>
-
         {embedUrl ? (
           <div className="modal-embed">
             <iframe
@@ -130,11 +140,13 @@ export default function MediaPlayer({ item, onClose }: { item: ContentItem; onCl
         )}
 
         <div className="modal-copy">
-          <p className="eyebrow">
-            <span /> {contentMeta(item)}
-          </p>
+          {mostrarMeta && (
+            <p className="eyebrow">
+              <span /> {meta}
+            </p>
+          )}
           <h2 id="player-title">{item.title}</h2>
-          {item.description && <p>{item.description}</p>}
+          {mostrarDescripcion && <p>{item.description}</p>}
 
           {!embedUrl && !isVideo && (
             <>
