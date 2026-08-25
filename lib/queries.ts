@@ -10,6 +10,32 @@ export type AdminStats = {
   lastPublishedAt: string | null
 }
 
+/**
+ * Traduce el fallo de Postgres a algo accionable, y distingue entorno: en
+ * Vercel no existe .env.local, así que mandar a revisarlo es un callejón.
+ */
+function describeDbError(message: string): string {
+  const enVercel = Boolean(process.env.VERCEL)
+  const donde = enVercel
+    ? 'Vercel → Settings → Environment Variables. Ojo: Vercel solo aplica los cambios en un despliegue NUEVO, así que después hay que redesplegar (Deployments → ⋯ → Redeploy).'
+    : 'el archivo .env.local.'
+
+  if (/password authentication failed/i.test(message)) {
+    return `La contraseña de DATABASE_URL no coincide con la de Neon. Revisa la cadena completa en ${donde}`
+  }
+  if (/does not exist|relation .* does not exist/i.test(message)) {
+    return `Faltan las tablas. Ejecuta: pnpm db:migrate apuntando a esta base de datos.`
+  }
+  if (/fetch failed|ENOTFOUND|getaddrinfo/i.test(message)) {
+    return `No se pudo contactar a Neon. Revisa el host de DATABASE_URL en ${donde}`
+  }
+  if (/Falta DATABASE_URL/i.test(message)) {
+    return `DATABASE_URL no está configurada. Añádela en ${donde}`
+  }
+
+  return `${message}. Revisa la configuración en ${donde}`
+}
+
 export type AdminDashboard = {
   items: ContentItem[]
   stats: AdminStats
@@ -83,6 +109,6 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
       connectionError: null,
     }
   } catch (error) {
-    return { items: [], stats: empty, connectionError: (error as Error).message }
+    return { items: [], stats: empty, connectionError: describeDbError((error as Error).message) }
   }
 }

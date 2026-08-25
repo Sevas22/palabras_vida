@@ -33,11 +33,7 @@ export default async function AdminPage() {
 
         <div className="admin-content">
           {connectionError && (
-            <p className="form-error">
-              No hay conexión con la base de datos: {connectionError}. Revisa las variables de
-              entorno en <code>.env.local</code> y que <code>pnpm db:migrate</code> se haya
-              ejecutado.
-            </p>
+            <p className="form-error">No hay conexión con la base de datos. {connectionError}</p>
           )}
 
           <div className="stats-grid">
