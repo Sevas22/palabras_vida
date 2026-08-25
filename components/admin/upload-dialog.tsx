@@ -2,13 +2,19 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowUpRight, CheckCircle2, FileAudio, FileVideo, Upload, X } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, FileAudio, FileVideo, ImagePlus, Upload, X } from 'lucide-react'
 import { maxUploadBytes } from '@/lib/content'
-import { ACCEPT_ATTRIBUTE, isAllowedMime } from '@/lib/media'
+import {
+  ACCEPT_ATTRIBUTE,
+  IMAGE_ACCEPT_ATTRIBUTE,
+  isAllowedImage,
+  isAllowedMime,
+  MAX_IMAGE_BYTES,
+} from '@/lib/media'
 import { probeMedia, type MediaProbe } from '@/lib/probe-media'
 import { formatBytes, formatDuration } from '@/lib/format'
 
-type Stage = 'idle' | 'probing' | 'uploading' | 'saving' | 'done'
+type Stage = 'idle' | 'probing' | 'uploading-cover' | 'uploading' | 'saving' | 'done'
 
 /** PUT directo a Supabase para poder mostrar progreso real (fetch no lo expone). */
 function putWithProgress(signedUrl: string, file: File, onProgress: (percent: number) => void) {
@@ -40,13 +46,15 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
   const [externalUrl, setExternalUrl] = useState('')
 
   const [file, setFile] = useState<File | null>(null)
+  const [cover, setCover] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
   const [probe, setProbe] = useState<MediaProbe | null>(null)
   const [stage, setStage] = useState<Stage>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const limit = maxUploadBytes()
-  const busy = stage === 'probing' || stage === 'uploading' || stage === 'saving'
+  const busy = stage !== 'idle' && stage !== 'done'
 
   const acceptFile = async (candidate: File | undefined) => {
     if (!candidate) return
@@ -72,6 +80,46 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
     if (!title.trim()) setTitle(candidate.name.replace(/\.[^.]+$/, ''))
   }
 
+  const acceptCover = (candidate: File | undefined) => {
+    if (!candidate) return
+    setError(null)
+
+    if (!isAllowedImage(candidate.type)) {
+      setError('Esa imagen no es un formato admitido. Usa jpg, png o webp.')
+      return
+    }
+    if (candidate.size > MAX_IMAGE_BYTES) {
+      setError(`La imagen pesa ${formatBytes(candidate.size)} y el máximo son ${formatBytes(MAX_IMAGE_BYTES)}.`)
+      return
+    }
+
+    // Libera la vista previa anterior para no filtrar memoria al cambiar de foto.
+    if (coverPreview) URL.revokeObjectURL(coverPreview)
+    setCover(candidate)
+    setCoverPreview(URL.createObjectURL(candidate))
+  }
+
+  /** Pide la firma y sube; devuelve la ruta dentro del bucket. */
+  const subir = async (archivo: File, purpose: 'media' | 'cover', onProgress: (p: number) => void) => {
+    const firma = await fetch('/api/admin/upload-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: archivo.name,
+        mimeType: archivo.type,
+        sizeBytes: archivo.size,
+        title,
+        purpose,
+      }),
+    })
+
+    const datos = await firma.json()
+    if (!firma.ok) throw new Error(datos.error ?? 'No se pudo preparar la subida.')
+
+    await putWithProgress(datos.signedUrl, archivo, onProgress)
+    return datos.storagePath as string
+  }
+
   const submit = async () => {
     setError(null)
 
@@ -82,32 +130,23 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
 
     // Fuera del try: si algo falla después de subir, hay que poder borrarlo.
     let storagePath: string | undefined
+    let thumbnailPath: string | undefined
 
     try {
-      let kind = probe?.kind ?? 'audio'
+      const kind = probe?.kind ?? 'audio'
+
+      // La portada primero: pesa poco y así, si falla, no hemos gastado
+      // varios minutos subiendo el audio para nada.
+      if (cover) {
+        setStage('uploading-cover')
+        setProgress(0)
+        thumbnailPath = await subir(cover, 'cover', setProgress)
+      }
 
       if (file) {
         setStage('uploading')
         setProgress(0)
-
-        const signResponse = await fetch('/api/admin/upload-url', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileName: file.name,
-            mimeType: file.type,
-            sizeBytes: file.size,
-            title,
-          }),
-        })
-
-        const signed = await signResponse.json()
-        if (!signResponse.ok) throw new Error(signed.error ?? 'No se pudo preparar la subida.')
-
-        await putWithProgress(signed.signedUrl, file, setProgress)
-        storagePath = signed.storagePath
-        // El sondeo del navegador manda: detecta un .mp4 sin imagen como audio.
-        kind = probe?.kind ?? signed.kind
+        storagePath = await subir(file, 'media', setProgress)
       }
 
       setStage('saving')
@@ -120,6 +159,7 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
           episodeLabel,
           kind,
           storagePath,
+          thumbnailPath,
           externalUrl: externalUrl.trim() || undefined,
           mimeType: file?.type,
           sizeBytes: file?.size,
@@ -137,11 +177,12 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
     } catch (caught) {
       // El archivo ya está en el bucket pero no hay fila que lo represente:
       // lo quitamos para no dejar basura que nadie podría borrar después.
-      if (storagePath) {
+      for (const ruta of [storagePath, thumbnailPath]) {
+        if (!ruta) continue
         await fetch('/api/admin/upload-url', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ storagePath }),
+          body: JSON.stringify({ storagePath: ruta }),
         }).catch(() => {})
       }
 
@@ -204,6 +245,30 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
           />
         </label>
 
+        <label className={`file-drop cover-drop ${coverPreview ? 'has-cover' : ''}`}>
+          {coverPreview ? (
+            <>
+              <img src={coverPreview} alt="Vista previa de la portada" />
+              <span>
+                <strong>{cover?.name}</strong>
+                <br />
+                {formatBytes(cover?.size ?? 0)} · pulsa para cambiarla
+              </span>
+            </>
+          ) : (
+            <>
+              <ImagePlus size={20} />
+              <span>Foto del mensaje (opcional) — jpg, png o webp</span>
+            </>
+          )}
+          <input
+            type="file"
+            accept={IMAGE_ACCEPT_ATTRIBUTE}
+            disabled={busy}
+            onChange={(event) => acceptCover(event.target.files?.[0])}
+          />
+        </label>
+
         <label>
           Título
           <input
@@ -245,12 +310,14 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
           />
         </label>
 
-        {stage === 'uploading' && (
+        {(stage === 'uploading' || stage === 'uploading-cover') && (
           <div className="upload-progress">
             <div className="upload-progress-track">
               <span style={{ width: `${progress}%` }} />
             </div>
-            <small>Subiendo... {progress}%</small>
+            <small>
+              {stage === 'uploading-cover' ? 'Subiendo la foto' : 'Subiendo el audio'}... {progress}%
+            </small>
           </div>
         )}
 
@@ -267,7 +334,8 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
           disabled={busy || !title.trim() || (!file && !externalUrl.trim())}
           onClick={submit}
         >
-          {stage === 'uploading' ? 'Subiendo...' : 'Publicar'} <ArrowUpRight size={15} />
+          {stage === 'uploading' || stage === 'uploading-cover' ? 'Subiendo...' : 'Publicar'}{' '}
+          <ArrowUpRight size={15} />
         </button>
       </section>
     </div>

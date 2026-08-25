@@ -3,7 +3,7 @@ import { hasValidSession } from '@/lib/auth'
 import { createStorageClient, describeStorageError, storageConfigError } from '@/lib/supabase-admin'
 import { MEDIA_BUCKET } from '@/lib/storage'
 import { maxUploadBytes, slugify } from '@/lib/content'
-import { extensionOf, isAllowedMime, kindFromMime } from '@/lib/media'
+import { extensionOf, isAllowedImage, isAllowedMime, kindFromMime, MAX_IMAGE_BYTES } from '@/lib/media'
 
 /**
  * Emite una URL firmada para que el navegador suba el archivo DIRECTO a
@@ -22,42 +22,56 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: configError }, { status: 503 })
   }
 
-  let body: { fileName?: string; mimeType?: string; sizeBytes?: number; title?: string }
+  let body: {
+    fileName?: string
+    mimeType?: string
+    sizeBytes?: number
+    title?: string
+    /** 'cover' para la portada del mensaje; por defecto, el audio o video. */
+    purpose?: 'media' | 'cover'
+  }
   try {
     body = await request.json()
   } catch {
     return NextResponse.json({ error: 'Petición inválida.' }, { status: 400 })
   }
 
-  const { fileName, mimeType, sizeBytes, title } = body
+  const { fileName, mimeType, sizeBytes, title, purpose = 'media' } = body
+  const esPortada = purpose === 'cover'
 
   if (!fileName || !mimeType || typeof sizeBytes !== 'number') {
     return NextResponse.json({ error: 'Faltan datos del archivo.' }, { status: 400 })
   }
 
-  if (!isAllowedMime(mimeType)) {
+  const permitido = esPortada ? isAllowedImage(mimeType) : isAllowedMime(mimeType)
+  if (!permitido) {
     return NextResponse.json(
-      { error: `Formato no permitido (${mimeType}). Usa mp3, m4a, mp4, mov, wav u ogg.` },
+      {
+        error: esPortada
+          ? `Formato de imagen no permitido (${mimeType}). Usa jpg, png o webp.`
+          : `Formato no permitido (${mimeType}). Usa mp3, m4a, mp4, mov, wav u ogg.`,
+      },
       { status: 415 },
     )
   }
 
-  const limit = maxUploadBytes()
+  const limit = esPortada ? MAX_IMAGE_BYTES : maxUploadBytes()
   if (sizeBytes > limit) {
     return NextResponse.json(
       {
-        error: `El archivo pesa ${(sizeBytes / 1024 / 1024).toFixed(1)} MB y el máximo son ${(limit / 1024 / 1024).toFixed(0)} MB.`,
+        error: `${esPortada ? 'La imagen' : 'El archivo'} pesa ${(sizeBytes / 1024 / 1024).toFixed(1)} MB y el máximo son ${(limit / 1024 / 1024).toFixed(0)} MB.`,
       },
       { status: 413 },
     )
   }
 
-  const kind = kindFromMime(mimeType)!
+  const kind = esPortada ? 'audio' : kindFromMime(mimeType)!
+  const carpeta = esPortada ? 'portadas' : kind
   const year = new Date().getFullYear()
   // Sufijo aleatorio: dos prédicas con el mismo título no se pisan.
   const suffix = crypto.randomUUID().slice(0, 8)
   const base = slugify(title || fileName) || 'contenido'
-  const storagePath = `${kind}/${year}/${base}-${suffix}.${extensionOf(fileName)}`
+  const storagePath = `${carpeta}/${year}/${base}-${suffix}.${extensionOf(fileName)}`
 
   const { data, error } = await createStorageClient()
     .storage.from(MEDIA_BUCKET)
@@ -98,7 +112,7 @@ export async function DELETE(request: Request) {
 
   // Solo rutas con la forma que genera este endpoint: evita que un fallo
   // (o una petición manipulada) borre cualquier otra cosa del bucket.
-  if (typeof storagePath !== 'string' || !/^(audio|video)\/\d{4}\/[\w.-]+$/.test(storagePath)) {
+  if (typeof storagePath !== 'string' || !/^(audio|video|portadas)\/\d{4}\/[\w.-]+$/.test(storagePath)) {
     return NextResponse.json({ error: 'Ruta no válida.' }, { status: 400 })
   }
 

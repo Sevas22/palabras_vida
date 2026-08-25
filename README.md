@@ -81,12 +81,14 @@ pnpm dev
 
 1. Entra a `/admin` y escribe la contraseña.
 2. **Cargar contenido** → selecciona el archivo (mp3, m4a, mp4, mov, wav, ogg).
-3. El navegador lee la duración del archivo y detecta si un `.mp4` trae imagen o
+3. Opcionalmente añade la **foto del mensaje** (jpg, png o webp, hasta 5 MB).
+   Sin foto, las tarjetas usan una imagen de relleno y los podcasts un icono.
+4. El navegador lee la duración del archivo y detecta si un `.mp4` trae imagen o
    es solo audio, para publicarlo en la sección correcta.
-4. El archivo sube **directo a Supabase**, sin pasar por el servidor de la web —
+5. El archivo sube **directo a Supabase**, sin pasar por el servidor de la web —
    por eso hay barra de progreso y por eso no aplica el límite de 4.5 MB de las
    funciones serverless.
-5. Al terminar se guarda la fila en Neon y el contenido aparece en el sitio.
+6. Al terminar se guarda la fila en Neon y el contenido aparece en el sitio.
 
 Desde la tabla del panel se puede **despublicar** (queda como borrador, invisible
 para el público y sin contar reproducciones) o **borrar** (elimina también el

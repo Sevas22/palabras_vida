@@ -18,6 +18,7 @@ export type ContentRow = {
   duration_seconds: number | null
   external_url: string | null
   thumbnail_url: string | null
+  thumbnail_path: string | null
   status: ContentStatus
   featured: boolean
   play_count: number
@@ -27,7 +28,11 @@ export type ContentRow = {
 }
 
 /** Lo que consumen los componentes: la fila más la URL ya resuelta. */
-export type ContentItem = ContentRow & { mediaUrl: string | null }
+export type ContentItem = ContentRow & {
+  mediaUrl: string | null
+  /** Portada resuelta: la subida al bucket, o una externa, o nada. */
+  coverUrl: string | null
+}
 
 /**
  * Normaliza una fila cruda de Postgres.
@@ -39,6 +44,7 @@ export type ContentItem = ContentRow & { mediaUrl: string | null }
 export function toContentItem(row: Record<string, unknown>): ContentItem {
   const storagePath = (row.storage_path as string | null) ?? null
   const externalUrl = (row.external_url as string | null) ?? null
+  const thumbnailPath = (row.thumbnail_path as string | null) ?? null
 
   return {
     ...(row as unknown as ContentRow),
@@ -48,6 +54,9 @@ export function toContentItem(row: Record<string, unknown>): ContentItem {
     created_at: toIso(row.created_at)!,
     updated_at: toIso(row.updated_at)!,
     mediaUrl: storagePath ? publicMediaUrl(storagePath) : externalUrl,
+    coverUrl: thumbnailPath
+      ? publicMediaUrl(thumbnailPath)
+      : ((row.thumbnail_url as string | null) ?? null),
   }
 }
 

@@ -45,7 +45,7 @@ export default function VideoSection({ items }: { items: ContentItem[] }) {
               <div
                 className="video-image"
                 style={{
-                  backgroundImage: `url(${item.thumbnail_url ?? FALLBACK_COVERS[index % FALLBACK_COVERS.length]})`,
+                  backgroundImage: `url(${item.coverUrl ?? FALLBACK_COVERS[index % FALLBACK_COVERS.length]})`,
                 }}
               >
                 <button aria-label={`Reproducir ${item.title}`} onClick={() => openPlayer(item)}>

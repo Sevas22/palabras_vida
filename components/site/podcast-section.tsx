@@ -43,9 +43,17 @@ export default function PodcastSection({ items }: { items: ContentItem[] }) {
             <div className="podcast-list">
               {items.map((item) => (
                 <button className="podcast-row" key={item.id} onClick={() => openPlayer(item)}>
-                  <span className="play-small">
-                    <Play size={13} fill="currentColor" />
-                  </span>
+                  {item.coverUrl ? (
+                    <span
+                      className="row-cover"
+                      style={{ backgroundImage: `url(${item.coverUrl})` }}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span className="play-small">
+                      <Play size={13} fill="currentColor" />
+                    </span>
+                  )}
                   <span>
                     <strong>{item.title}</strong>
                     <small>{contentMeta(item)}</small>

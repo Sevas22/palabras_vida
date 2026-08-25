@@ -13,6 +13,7 @@ type CreatePayload = {
   mimeType?: string
   sizeBytes?: number
   durationSeconds?: number
+  thumbnailPath?: string
   episodeLabel?: string
   series?: string
   speaker?: string
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
         insert into content (
           kind, title, slug, description, series, episode_label, speaker,
           storage_path, file_size_bytes, mime_type, duration_seconds,
-          external_url, status, published_at
+          external_url, thumbnail_path, status, published_at
         ) values (
           ${kind},
           ${title},
@@ -87,6 +88,7 @@ export async function POST(request: Request) {
           ${body.mimeType ?? null},
           ${body.durationSeconds ? Math.round(body.durationSeconds) : null},
           ${externalUrl},
+          ${body.thumbnailPath ?? null},
           ${status},
           ${publishedAt}
         )

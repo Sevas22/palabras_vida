@@ -121,11 +121,11 @@ export default function MediaPlayer({ item, onClose }: { item: ContentItem; onCl
         ) : isVideo ? (
           <div className="modal-video">
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <video {...mediaProps} controls playsInline poster={item.thumbnail_url ?? undefined} />
+            <video {...mediaProps} controls playsInline poster={item.coverUrl ?? undefined} />
           </div>
         ) : (
-          <div className="modal-art">
-            <Mic2 size={42} />
+          <div className={`modal-art ${item.coverUrl ? 'has-cover' : ''}`}>
+            {item.coverUrl ? <img src={item.coverUrl} alt="" /> : <Mic2 size={42} />}
           </div>
         )}
 

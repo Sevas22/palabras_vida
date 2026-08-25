@@ -10,6 +10,21 @@ export const ACCEPT_ATTRIBUTE = [...ALLOWED_MIME_TYPES.audio, ...ALLOWED_MIME_TY
   .concat('.mp3', '.m4a', '.mp4', '.mov', '.wav', '.ogg')
   .join(',')
 
+/** Portadas de los mensajes. Debe coincidir con el bucket en storage.sql */
+export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+
+export const IMAGE_ACCEPT_ATTRIBUTE = IMAGE_MIME_TYPES.concat('.jpg', '.jpeg', '.png', '.webp').join(',')
+
+/**
+ * Tope aparte para las portadas: una foto de 5 MB ya es enorme para mostrarse
+ * en una tarjeta, y el límite general de 50 MB es para el audio.
+ */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+export function isAllowedImage(mimeType: string) {
+  return IMAGE_MIME_TYPES.includes(mimeType)
+}
+
 /**
  * Un .mp4 puede ser audio o video. El navegador reporta 'video/mp4' en ambos
  * casos, así que el tipo real lo decide la presencia de imagen — eso lo

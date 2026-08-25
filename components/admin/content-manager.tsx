@@ -121,13 +121,9 @@ export default function ContentManager({ items }: { items: ContentItem[] }) {
               <span className="table-content">
                 <span
                   className="table-thumb"
-                  style={
-                    item.thumbnail_url
-                      ? { backgroundImage: `url(${item.thumbnail_url})` }
-                      : undefined
-                  }
+                  style={item.coverUrl ? { backgroundImage: `url(${item.coverUrl})` } : undefined}
                 >
-                  {!item.thumbnail_url &&
+                  {!item.coverUrl &&
                     (item.kind === 'video' ? <FileVideo size={16} /> : <FileAudio size={16} />)}
                 </span>
                 <span>

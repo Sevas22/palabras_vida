@@ -74,13 +74,13 @@ export async function DELETE(_request: Request, { params }: Context) {
     return NextResponse.json({ error: 'Identificador inválido.' }, { status: 400 })
   }
 
-  let storagePath: string | null
+  let rutas: (string | null)[]
   try {
-    const rows = await db()`delete from content where id = ${id}::uuid returning storage_path`
+    const rows = await db()`delete from content where id = ${id}::uuid returning storage_path, thumbnail_path`
     if (rows.length === 0) {
       return NextResponse.json({ error: 'Ese contenido ya no existe.' }, { status: 404 })
     }
-    storagePath = rows[0].storage_path as string | null
+    rutas = [rows[0].storage_path as string | null, rows[0].thumbnail_path as string | null]
   } catch (error) {
     console.error('[content] delete falló:', (error as Error).message)
     return NextResponse.json({ error: 'No se pudo borrar.' }, { status: 502 })
@@ -88,12 +88,13 @@ export async function DELETE(_request: Request, { params }: Context) {
 
   // Si esto falla queda un archivo huérfano en el bucket, pero la fila ya no
   // está: preferimos eso a dejar contenido visible que no se puede borrar.
-  if (storagePath) {
+  const aBorrar = rutas.filter((ruta): ruta is string => Boolean(ruta))
+  if (aBorrar.length > 0) {
     try {
-      const { error } = await createStorageClient().storage.from(MEDIA_BUCKET).remove([storagePath])
+      const { error } = await createStorageClient().storage.from(MEDIA_BUCKET).remove(aBorrar)
       if (error) throw error
     } catch (error) {
-      console.error('[content] archivo huérfano en storage:', storagePath, (error as Error).message)
+      console.error('[content] archivos huérfanos en storage:', aBorrar, (error as Error).message)
     }
   }
 
