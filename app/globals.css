@@ -193,3 +193,100 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
   .modal-dismiss { top: 10px; right: 12px; width: 36px; height: 36px; }
   .podcast-modal.is-video { max-height: 92vh; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Responsive — ajustes finales
+   Va al final del archivo a propósito: corrige reglas anteriores del
+   mismo peso aprovechando el orden en cascada.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 800px) {
+  /* ── Panel: la barra lateral pasa a ser una barra superior ──────────
+     Antes se ocultaba entera y con ella el botón de cerrar sesión, que
+     en móvil dejaba de existir. */
+  .admin-shell { flex-direction: column; }
+  .admin-sidebar {
+    display: flex; flex-direction: row; align-items: center;
+    width: 100%; padding: 10px 18px; gap: 14px;
+  }
+  .admin-sidebar .brand { margin: 0; width: 72px; }
+  .admin-label, .admin-sidebar nav { display: none; }
+  .sidebar-bottom { margin: 0 0 0 auto; flex-direction: row; gap: 8px; }
+  .sidebar-bottom button { padding: 10px; min-height: 40px; }
+
+  /* ── Tabla de contenido: flex en vez de rejilla ─────────────────────
+     Como fila flex, los grid-column de las reglas previas dejan de
+     aplicar y el título recupera todo el ancho disponible. */
+  .table-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; min-height: 0;
+  }
+  .table-content { flex: 1; min-width: 0; }
+  .table-row > .type-pill, .table-row > .muted { display: none; }
+  /* Una regla anterior ocultaba también el estado. Aquí lo recuperamos:
+     saber qué está publicado importa más que el tipo o la fecha. */
+  .table-row > .status-pill { display: block; flex: none; }
+  .row-actions { flex: none; gap: 2px; }
+  .row-actions button { padding: 9px; }
+
+  /* Bajo 400 px el estado se reduce a su punto de color: el texto
+     robaba el espacio que necesita el título. */
+  @media (max-width: 400px) {
+    /* El texto del estado no cabe, pero perderlo del todo dejaría al
+       administrador sin saber qué está publicado. La píldora se convierte
+       en el propio punto de color; el texto sigue en el DOM para lectores
+       de pantalla. */
+    .status-pill {
+      font-size: 0; overflow: hidden;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #718969;
+    }
+    .status-pill:before { display: none; }
+    .status-pill.is-draft { background: #b8975e; }
+    .table-thumb { width: 42px; height: 34px; }
+  }
+
+  /* ── Objetivos táctiles ─────────────────────────────────────────── */
+  /* 40x40 para que sea cómodo de pulsar. Sin margen negativo: sacaba el
+     botón fuera de la caja de la cabecera. */
+  .menu-button { width: 40px; height: 40px; display: grid; place-items: center; }
+  .footer-links a { padding-block: 6px; }
+  /* Los enlaces del menú desplegable medían 20 px de alto: imposibles de
+     acertar con el dedo. Con el relleno quedan en ~42. */
+  .site-header nav.nav-open a { padding-block: 11px; }
+  .site-header nav.nav-open { padding: 12px 22px; }
+  .admin-header-actions .preview-button { min-width: 42px; min-height: 40px; justify-content: center; }
+  .podcast-row { padding: 15px 0; }
+
+  /* ── Diálogo de carga ──────────────────────────────────────────── */
+  /* 40px de titular en un panel de 280 se comía la pantalla antes de
+     llegar al primer campo. */
+  .upload-modal h2 { font-size: clamp(24px, 7vw, 30px); }
+  .upload-modal { padding: 26px 20px; }
+  .upload-modal label { margin-top: 15px; }
+  .login-card h1 { font-size: clamp(26px, 8vw, 34px); }
+
+  /* ── Reproductor ───────────────────────────────────────────────── */
+  .podcast-modal { width: 100%; }
+  .audio-player { gap: 11px; }
+  .audio-play { width: 46px; height: 46px; flex: none; }
+}
+
+/* ── Franja intermedia: tablet apaisada y portátiles pequeños ───────────
+   Entre 801 y 1000 px volvía de golpe la maqueta de escritorio: tres
+   columnas de video de ~220 px y separaciones de 120 px pensadas para
+   1180. Aquí se relaja un paso antes de llegar al diseño completo. */
+@media (min-width: 801px) and (max-width: 1000px) {
+  .wrap { width: calc(100% - 48px); }
+  .hero { gap: 44px; padding-block: 40px 64px; }
+  .video-grid { grid-template-columns: 1fr 1fr; }
+  .featured-video { grid-column: span 2; }
+  .featured-video .video-image { height: 280px; }
+  .podcast-grid { gap: 52px; }
+  .intro-grid, .about-grid { gap: 48px; }
+  .about-grid h2 { font-size: 44px; }
+  .section-heading h2 { font-size: 38px; }
+  .content-section, .events-section { padding-block: 78px; }
+  .podcast-section, .about-section, .intro-band { padding-block: 74px; }
+  .admin-content, .admin-header { padding-inline: 32px; }
+}

@@ -134,7 +134,10 @@ export default function ContentManager({ items }: { items: ContentItem[] }) {
 
               <span className="type-pill">{item.kind === 'video' ? 'Video' : 'Podcast'}</span>
 
-              <span className={item.status === 'published' ? 'status-pill' : 'status-pill is-draft'}>
+              <span
+                className={item.status === 'published' ? 'status-pill' : 'status-pill is-draft'}
+                title={item.status === 'published' ? 'Publicado' : 'Borrador'}
+              >
                 {item.status === 'published' ? 'Publicado' : 'Borrador'}
               </span>
 
