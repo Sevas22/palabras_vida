@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import AdminSidebar from '@/components/admin/admin-sidebar'
 
 /**
@@ -8,7 +8,7 @@ import AdminSidebar from '@/components/admin/admin-sidebar'
  * defensa.
  */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
-  if (!(await hasValidSession())) redirect('/admin/login')
+  if (!(await esAdministrador())) redirect('/admin/login')
 
   return (
     <main className="admin-shell">

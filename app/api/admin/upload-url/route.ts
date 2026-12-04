@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import { createStorageClient, describeStorageError, storageConfigError } from '@/lib/supabase-admin'
 import { MEDIA_BUCKET } from '@/lib/storage'
 import { maxUploadBytes, slugify } from '@/lib/content'
@@ -20,7 +20,7 @@ import {
  * nunca pasa por nuestro servidor.
  */
 export async function POST(request: Request) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
  * el panel, porque no existe la fila que lo representa.
  */
 export async function DELETE(request: Request) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 

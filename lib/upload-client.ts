@@ -64,3 +64,59 @@ export async function limpiarHuerfanos(rutas: (string | undefined)[]) {
     }).catch(() => {})
   }
 }
+
+/**
+ * Sube el comprobante de pago de un estudiante.
+ *
+ * Va contra /api/forma/comprobante-url y no contra la del panel porque quien
+ * sube no es administrador: es quien se está inscribiendo. El archivo acaba
+ * en el bucket cerrado.
+ */
+export async function subirComprobante(
+  archivo: File,
+  onProgress: (percent: number) => void,
+): Promise<string> {
+  const firma = await fetch('/api/forma/comprobante-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fileName: archivo.name,
+      mimeType: archivo.type,
+      sizeBytes: archivo.size,
+    }),
+  })
+
+  const datos = await firma.json()
+  if (!firma.ok) throw new Error(datos.error ?? 'No se pudo preparar la subida.')
+
+  await putWithProgress(datos.signedUrl, archivo, onProgress)
+  return datos.storagePath as string
+}
+
+/**
+ * Sube el material de una clase de FORMA al bucket cerrado.
+ *
+ * Va contra /api/admin/material-url y no contra la del panel porque aquella
+ * escribe en el bucket público, que es donde el contenido pagado no puede
+ * acabar.
+ */
+export async function subirMaterial(
+  archivo: File,
+  onProgress: (percent: number) => void,
+): Promise<string> {
+  const firma = await fetch('/api/admin/material-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fileName: archivo.name,
+      mimeType: archivo.type,
+      sizeBytes: archivo.size,
+    }),
+  })
+
+  const datos = await firma.json()
+  if (!firma.ok) throw new Error(datos.error ?? 'No se pudo preparar la subida.')
+
+  await putWithProgress(datos.signedUrl, archivo, onProgress)
+  return datos.storagePath as string
+}

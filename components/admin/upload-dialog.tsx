@@ -13,6 +13,7 @@ import {
 } from '@/lib/media'
 import { probeMedia, type MediaProbe } from '@/lib/probe-media'
 import { formatBytes, formatDuration } from '@/lib/format'
+import type { Seccion } from '@/lib/secciones'
 
 type Stage = 'idle' | 'probing' | 'uploading-cover' | 'uploading' | 'saving' | 'done'
 
@@ -37,13 +38,20 @@ function putWithProgress(signedUrl: string, file: File, onProgress: (percent: nu
   })
 }
 
-export default function UploadDialog({ onClose }: { onClose: () => void }) {
+export default function UploadDialog({
+  secciones,
+  onClose,
+}: {
+  secciones: Seccion[]
+  onClose: () => void
+}) {
   const router = useRouter()
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [episodeLabel, setEpisodeLabel] = useState('')
   const [externalUrl, setExternalUrl] = useState('')
+  const [seccionId, setSeccionId] = useState('')
 
   const [file, setFile] = useState<File | null>(null)
   const [cover, setCover] = useState<File | null>(null)
@@ -160,6 +168,7 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
           title,
           description,
           episodeLabel,
+          seccionId: seccionId || undefined,
           kind,
           storagePath,
           thumbnailPath,
@@ -302,6 +311,24 @@ export default function UploadDialog({ onClose }: { onClose: () => void }) {
             placeholder="Ej. Episodio 09 · Prédica dominical"
           />
         </label>
+
+        {secciones.length > 0 && (
+          <label>
+            Programa
+            <select
+              value={seccionId}
+              disabled={busy}
+              onChange={(event) => setSeccionId(event.target.value)}
+            >
+              <option value="">Sin programa — solo en la portada</option>
+              {secciones.map((seccion) => (
+                <option key={seccion.id} value={seccion.id}>
+                  {seccion.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label>
           O pega un enlace de YouTube

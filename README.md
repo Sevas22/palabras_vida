@@ -41,9 +41,16 @@ una transacción.
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. En el **SQL Editor de Supabase** (no el de Neon — son dos consolas distintas),
-   ejecuta [`db/supabase/storage.sql`](db/supabase/storage.sql). Eso crea el bucket
-   `media` con lectura pública y límite de 50 MB por archivo.
+   ejecuta [`db/supabase/storage.sql`](db/supabase/storage.sql). Eso crea dos buckets:
+   `media`, de lectura pública y 50 MB por archivo, para el contenido gratuito;
+   `privado`, sin ninguna política de lectura, donde aterrizan los comprobantes de
+   pago; y `curso`, también cerrado, con el material de las clases de FORMA. A los
+   dos cerrados solo se llega con URLs firmadas que caducan.
 3. Copia la URL del proyecto y la clave `service_role` a `.env.local`.
+
+> Si ya tenías los buckets de antes, vuelve a ejecutar el archivo: es idempotente, y
+> además de crear los que falten añade PDF y Word a los tipos permitidos de `media`. Sin eso el
+> panel deja elegir un PDF en Recursos y Supabase lo rechaza siempre.
 
 ### 3. Variables de entorno
 
@@ -136,6 +143,157 @@ como **destacado** lo sube al principio.
 
 ---
 
+## Las subpáginas
+
+El contenido gratuito se agrupa en programas, cada uno con su página y su
+color:
+
+| Subpágina | Dirección |
+|---|---|
+| Predicaciones | `/predicaciones` |
+| Cartas sin filtro | `/cartas-sin-filtro` |
+| Pa' toda la vida | `/pa-toda-la-vida` |
+| Biblia aventuras | `/biblia-aventuras` |
+
+Viven en la tabla `secciones`, no en una lista del código: renombrar un
+programa, reordenarlos o apagar uno no debería necesitar un despliegue. Las
+cuatro aparecen en la portada con cuántas publicaciones lleva cada una.
+
+Al cargar contenido se elige su programa, y desde la tabla del panel se puede
+recolocar cualquier pieza con el desplegable de su fila. La sección es
+opcional: lo que se publicó antes de que existieran quedó sin asignar y sigue
+visible mientras tanto.
+
+> Las direcciones van en la raíz (`/predicaciones`, no `/programas/...`)
+> porque se comparten por WhatsApp y se dictan en voz alta. Next.js resuelve
+> antes los segmentos fijos, así que `/admin`, `/recursos` y `/forma` siguen
+> ganando — pero por eso mismo no se puede crear una sección con uno de esos
+> nombres: quedaría inalcanzable.
+
+---
+
+## FORMA — la escuela
+
+[`/forma`](/forma) es la Escuela de Formación Mazurén: un servicio **pago**,
+con marca propia (negro, Inter, aguamarina y naranja) y cuatro escuelas —
+Líderes, Predicadores, Líderes de Célula y Alcance.
+
+Comparte proyecto con el sitio de la iglesia, pero no comparte ni un estilo:
+todo cuelga de `.forma-zona` en la hoja de estilos. El kit de marca está en
+[`public/marca/`](public/marca/LEEME-marca-forma.md).
+
+### Usuarios de verdad
+
+El panel antiguo se abre con una contraseña única compartida. Eso sirve para
+una persona que publica prédicas, no para una escuela donde cada estudiante
+entra a lo suyo. FORMA trae su propio sistema:
+
+- Contraseñas cifradas con **PBKDF2-HMAC-SHA256**, 600 000 iteraciones (lo que
+  recomienda OWASP). Sin dependencias nativas: usa `crypto.subtle`, que va
+  igual en cualquier entorno. El número de iteraciones se guarda dentro del
+  hash, así que subirlo más adelante no invalida las contraseñas viejas.
+- **Sesiones en la base de datos**, no en una cookie autocontenida. En un
+  curso pago hace falta poder cerrar una sesión concreta —una cuenta
+  compartida, un equipo prestado, un reembolso— y con una cookie firmada sin
+  estado no hay forma de revocar nada hasta que caduque.
+- Se guarda el **hash** del token de sesión, nunca el token: leer la tabla no
+  da accesos vivos.
+- Duran 12 horas para `admin` y `profesor`, 30 días para `estudiante`.
+
+Los dos sistemas conviven a propósito: `/admin` sigue funcionando igual que
+siempre mientras se construye el resto. Cuando el administrador tenga su
+usuario real se retira la contraseña única.
+
+### Crear el primer administrador
+
+```bash
+pnpm crear-admin correo@ejemplo.com "Nombre Apellido"
+```
+
+Imprime una contraseña al azar una sola vez. Para elegirla tú, ponla en la
+variable `PASSWORD` — no se pasa como argumento porque los argumentos quedan
+en el historial del terminal. Si el correo ya existe, le cambia la contraseña
+y lo asciende a administrador, que es lo que hace falta cuando alguien la
+olvida.
+
+### Matrícula: de la consignación al cupo
+
+El panel tiene su propia pestaña, **Escuela FORMA**, con tres caras:
+
+| Pestaña | Para qué |
+|---|---|
+| **Solicitudes** | La bandeja. Cada tarjeta trae el contacto de quien pide el cupo y un botón para abrir su comprobante. Se aprueba o se rechaza, y el rechazo exige un motivo porque es lo que la persona lee en su aula. |
+| **Promociones** | Una promoción es un grupo que empieza en una fecha. Ahí se pone el precio, el cupo, las fechas y **dónde consignar**. Mientras esté en *borrador* nadie la ve. |
+| **Códigos** | `ABCD-2345` para quien entra sin comprobante: el que pagó en efectivo, un invitado, una beca. La inscripción nace aprobada. |
+
+Y el camino de la persona:
+
+1. Crea su cuenta en `/forma/registro`.
+2. En `/forma/inscripcion` elige escuela, lee dónde consignar y sube una foto
+   del comprobante o el PDF del banco. El archivo va del navegador a Supabase
+   directamente, sin pasar por el servidor, por el límite de 4,5 MB de Vercel.
+3. Su aula (`/forma/aula`) le dice en qué va: en revisión, aprobada o
+   rechazada con el motivo.
+4. A quien rechazan puede volver a intentarlo con una foto que se lea. Su
+   solicitud revive en vez de chocar contra la de antes.
+
+Nada de esto toca el `/admin` de siempre: la contraseña única sigue abriendo
+el panel entero, códigos y comprobantes incluidos.
+
+### El catálogo: 10 módulos de 6 clases
+
+La forma la puso el cliente y es igual en las cuatro escuelas:
+
+| | Clase a clase | Por módulo |
+|---|---|---|
+| Una clase | $ 10.000 | — |
+| Un módulo (6 clases) | $ 60.000 | **$ 50.000** |
+| Una escuela (10 módulos) | $ 600.000 | **$ 500.000** |
+
+Son **240 clases** entre las cuatro escuelas. La migración siembra el
+esqueleto entero —40 módulos, 240 clases, todo sin publicar— para que al
+administrador le toque ponerles nombre y no crearlas una por una.
+
+El dinero entra por módulo, así que **estar inscrito ya no abre nada**.
+Estar inscrito significa *es alumno de esta escuela*; lo que abre contenido
+es tener un **acceso**, y los accesos se compran de a un módulo:
+
+1. El comprobante de la inscripción **es** el pago del módulo 1. No hay
+   matrícula aparte.
+2. Del 2 al 10 se pagan desde el aula: la persona sube el comprobante y el
+   pago aparece en *Pagos de módulos*, en la pestaña Escuela FORMA.
+3. Al aprobarlo se le abre el módulo, y sus seis clases salen **de a una por
+   semana** contadas desde ese día. Quien compra el módulo 3 en marzo y quien
+   lo compra en junio tienen cada uno sus seis semanas.
+4. Una clase puede llevar fecha fija en vez de semana, para cuando un grupo
+   avanza junto y nadie debe adelantarse.
+
+El panel tiene una pestaña **Catálogo** con el árbol: escuela → módulo →
+clase → materiales. Publicar un módulo lo pone a la venta; publicar una
+clase la hace visible a quien pagó ese módulo, cuando le llegue su semana.
+
+> **El video y los 50 MB.** Una clase grabada de 45 minutos pesa entre 300 y
+> 600 MB y el plan gratuito de Supabase no acepta más de 50 MB por archivo.
+> Mientras tanto hay dos caminos, los dos previstos en la tabla `materiales`:
+> subir ahí los PDF, imágenes y audio, y pegar el enlace del video subido a
+> YouTube (**no listado**) o a Vimeo, que se ve incrustado dentro del aula.
+> El día que todo se mude a un VPS se añade `'vps'` al check de esa tabla y
+> se cambia `urlDeMaterial` en `lib/acceso.ts`. Las filas no se tocan:
+> guardan una ruta relativa, nunca una URL completa.
+
+### Lo que todavía no está
+
+Certificados, notas y seguimiento de quién vio qué.
+
+> **Antes de subir un solo video del curso**: el bucket `media` es de lectura
+> pública, lo que está bien para las prédicas gratuitas y mal para contenido
+> pagado — cualquiera con la URL la reenvía. El material de FORMA necesita un
+> bucket privado y URLs firmadas de pocas horas, emitidas por una ruta que
+> antes compruebe que esa persona está inscrita y que esa semana ya se le
+> abrió.
+
+---
+
 ## Límite de tamaño de archivo
 
 El plan **gratuito de Supabase** permite **50 MB por archivo** y 1 GB en total.
@@ -161,39 +319,72 @@ El plan **gratuito de Supabase** permite **50 MB por archivo** y 1 GB en total.
 
 ```
 app/
-  page.tsx                     Sitio público (Server Component, lee de Neon)
+  page.tsx                     Portada (Server Component, lee de Neon)
+  [seccion]/page.tsx           Las subpáginas: /predicaciones, /cartas-sin-filtro...
+  recursos/                    Lista de recursos y páginas de lectura
+  forma/                       LA ESCUELA — marca y sesión propias
+    layout.tsx                 Envuelve todo en .forma-zona + fuente Inter
+    page.tsx                   Portada de FORMA y las cuatro escuelas
+    registro|entrar/           Crear cuenta y entrar
+    inscripcion/page.tsx       Elegir escuela, subir comprobante o canjear código
+    aula/page.tsx              Aula: módulos, clases y candados
+    modulo/[id]/page.tsx       Pagar un módulo suelto
+    clase/[id]/page.tsx        Ver la clase (video, PDF, audio)
   admin/
-    login/page.tsx             Formulario de acceso
-    (panel)/                   Rutas protegidas por sesión
-      layout.tsx               Guarda: sin sesión → redirige a /admin/login
-      page.tsx                 Panel de contenido
+    login/page.tsx             Acceso del panel (contraseña única, el de siempre)
+    (panel)/                   Contenido, eventos, recursos, escuela y catálogo
+      escuela/page.tsx         Solicitudes, pagos, promociones y códigos
+      catalogo/                Módulos, clases y material del curso
   api/
-    admin/login|logout         Sesión del panel
-    admin/upload-url           Emite la URL firmada para subir a Storage
-    admin/content              Crear contenido
-    admin/content/[id]         Publicar / despublicar / borrar
+    admin/...                  Panel: sesión, subidas y CRUD
+    admin/inscripcion/[id]     Aprobar o rechazar una solicitud
+    admin/comprobante/[pagoId] Abre el comprobante con una URL firmada de 10 min
+    admin/cohorte|codigo       Promociones y códigos de acceso
+    admin/modulo|clase         Editar y publicar el catálogo
+    admin/material[-url]       Subir o enlazar el material de una clase
+    admin/pago/[id]            Aprobar el pago de un módulo suelto
+    forma/registro|entrar|salir  Usuarios de la escuela
+    forma/inscripcion|codigo   Pedir el cupo: con comprobante o con código
+    forma/compra               Pagar un módulo del 2 al 10
+    forma/comprobante-url      Firma la subida del comprobante al bucket privado
     play/[id]                  Contador de reproducciones (público)
 
 lib/
-  db.ts                        Conexión a Neon por HTTP
-  queries.ts                   Consultas del sitio y del panel
-  storage.ts                   URL pública de los archivos del bucket
-  supabase-admin.ts            Cliente de Supabase, solo para Storage
-  auth.ts                      Firma y verificación de la cookie de sesión
+  db.ts                        Conexión a Neon por HTTP, con reintentos
+  queries.ts                   Consultas del sitio, del panel y de FORMA
+  auth.ts                      Panel antiguo: cookie firmada, contraseña única
+  passwords.ts                 FORMA: cifrado PBKDF2 (lleva 'server-only')
+  reglas-password.ts           Reglas compartidas con el formulario
+  sesion.ts                    FORMA: sesiones en base de datos
+  usuarios.ts                  FORMA: alta y autenticación
+  guardia.ts                   ¿Quien pregunta puede administrar? Las dos puertas
+  inscripciones.ts             Cohortes, inscripciones, pagos y códigos
+  catalogo.ts                  Módulos, clases y la regla de desbloqueo
+  acceso.ts                    La puerta del contenido pagado y las URLs
+  freno.ts                     Freno por IP contra fuerza bruta
+  secciones.ts                 Las subpáginas del sitio gratuito
+  escuelas.ts                  Las cuatro escuelas de FORMA
   content.ts                   Tipos, slugify, normalización de filas
+  storage.ts                   Nombres de los tres buckets y URL pública
+  admin-storage.ts             Borrar del bucket y firmar lo del privado
+  supabase-admin.ts            Cliente de Supabase, solo para Storage
   probe-media.ts               Lee duración y detecta si un mp4 es audio o video
-  media.ts                     Formatos permitidos
-  format.ts                    Duraciones, fechas, tamaños
+  media.ts / format.ts         Formatos permitidos · duraciones, fechas, tamaños
 
 components/
   site/                        Sitio público
+  forma/                       Escuela
   admin/                       Panel
+
+public/marca/                  Kit de marca de FORMA (logos, fondos, LEEME)
 
 db/
   neon/migrations/             Esquema de Neon        → pnpm db:migrate
-  supabase/storage.sql         Bucket de Supabase     → pegar en SU SQL Editor
+  supabase/storage.sql         Buckets de Supabase    → pegar en SU SQL Editor
 
-scripts/migrate.mjs            Runner de migraciones
+scripts/
+  migrate.mjs                  Runner de migraciones
+  crear-admin.mjs              Primer administrador   → pnpm crear-admin
 ```
 
 ## Modelo de seguridad
@@ -206,7 +397,19 @@ scripts/migrate.mjs            Runner de migraciones
 - El bucket `media` es de **lectura** pública pero **no tiene política de
   escritura**: la única forma de subir es con una URL firmada que emite el
   servidor tras comprobar la sesión.
+- El bucket `privado` no tiene ninguna de las dos. Un comprobante lleva el
+  nombre de una persona y un número de cuenta, así que solo se abre por
+  `/api/admin/comprobante/[pagoId]`, que comprueba la sesión y redirige a una
+  URL firmada de diez minutos. Esas URLs no se generan al pintar la bandeja:
+  si lo hicieran, quedarían veinte enlaces válidos dentro del HTML de una
+  página que el administrador quizá deja abierta.
+- El archivo se guarda con un uuid por nombre, nunca con el de quien lo sube:
+  la ruta viaja en la petición y no tiene por qué contar de quién es el pago.
 - La cookie de sesión es `httpOnly`, firmada con HMAC-SHA256, y expira a las 8 horas.
+- Las contraseñas de FORMA van cifradas con PBKDF2, y de las sesiones se
+  guarda el hash del token, no el token. Al entrar se responde lo mismo para
+  un correo que no existe y para una contraseña equivocada: distinguirlos
+  regalaría la lista de quién está inscrito.
 - El login tiene un freno de 8 intentos por IP cada 10 minutos. Vive en memoria,
   así que en serverless es por instancia — suficiente para un panel de una sola
   clave, pero no es un rate limiter real.
@@ -254,6 +457,10 @@ límites más arriba.
 
 ```bash
 pnpm db:migrate
+```
+
+```bash
+pnpm crear-admin correo@ejemplo.com "Nombre Apellido"
 ```
 
 ```bash

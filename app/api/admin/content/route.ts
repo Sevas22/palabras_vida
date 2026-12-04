@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import { db } from '@/lib/db'
 import { slugify } from '@/lib/content'
 import { isAllowedMime, kindFromMime } from '@/lib/media'
@@ -17,8 +17,11 @@ type CreatePayload = {
   episodeLabel?: string
   series?: string
   speaker?: string
+  seccionId?: string
   publish?: boolean
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Postgres marca la violación de índice único con este código. */
 function isDuplicateSlug(error: unknown) {
@@ -27,7 +30,7 @@ function isDuplicateSlug(error: unknown) {
 }
 
 export async function POST(request: Request) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 
@@ -59,6 +62,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Formato de archivo no permitido.' }, { status: 415 })
   }
 
+  // La sección es opcional: se puede publicar sin asignar programa y
+  // colocarlo después. Lo que no vale es un identificador con mala forma,
+  // que acabaría en un error de Postgres en vez de un mensaje claro.
+  const seccionId = body.seccionId?.trim() || null
+  if (seccionId && !UUID.test(seccionId)) {
+    return NextResponse.json({ error: 'La sección elegida no es válida.' }, { status: 400 })
+  }
+
   const kind = body.kind ?? (body.mimeType ? kindFromMime(body.mimeType) : null) ?? 'audio'
   const status = body.publish === false ? 'draft' : 'published'
   const publishedAt = status === 'published' ? new Date().toISOString() : null
@@ -74,7 +85,7 @@ export async function POST(request: Request) {
         insert into content (
           kind, title, slug, description, series, episode_label, speaker,
           storage_path, file_size_bytes, mime_type, duration_seconds,
-          external_url, thumbnail_path, status, published_at
+          external_url, thumbnail_path, seccion_id, status, published_at
         ) values (
           ${kind},
           ${title},
@@ -89,6 +100,7 @@ export async function POST(request: Request) {
           ${body.durationSeconds ? Math.round(body.durationSeconds) : null},
           ${externalUrl},
           ${body.thumbnailPath ?? null},
+          ${seccionId}::uuid,
           ${status},
           ${publishedAt}
         )

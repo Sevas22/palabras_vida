@@ -4,11 +4,19 @@ import { useState } from 'react'
 import { ArrowUpRight, Menu, Video, X } from 'lucide-react'
 import Brand from './brand'
 
+/**
+ * Los enlaces de ancla van con la barra delante ("/#escuchar") a propósito.
+ *
+ * La cabecera se muestra también en /recursos y en cada subpágina, donde un
+ * "#escuchar" suelto no apunta a nada y el menú entero se queda muerto. Con
+ * la ruta completa, desde la portada hace el desplazamiento de siempre y
+ * desde cualquier otra página vuelve al inicio y baja hasta la sección.
+ */
 const LINKS = [
-  { href: '#escuchar', label: 'Escuchar' },
-  { href: '#ver', label: 'Ver' },
-  { href: '#eventos', label: 'Eventos' },
-  { href: '#nosotros', label: 'Nosotros' },
+  { href: '/#programas', label: 'Espacios' },
+  { href: '/#escuchar', label: 'Escuchar' },
+  { href: '/#eventos', label: 'Eventos' },
+  { href: '/recursos', label: 'Recursos' },
 ]
 
 export default function SiteHeader() {
@@ -16,13 +24,16 @@ export default function SiteHeader() {
 
   return (
     <header className="site-header">
-      <Brand href="#inicio" />
+      <Brand href="/" />
       <nav className={menuOpen ? 'nav-open' : ''} aria-label="Navegación principal">
         {LINKS.map(({ href, label }) => (
           <a key={href} href={href} onClick={() => setMenuOpen(false)}>
             {label}
           </a>
         ))}
+        <a className="nav-forma" href="/forma" onClick={() => setMenuOpen(false)}>
+          Escuela FORMA
+        </a>
       </nav>
       <div className="header-actions">
         <a
@@ -33,8 +44,8 @@ export default function SiteHeader() {
         >
           <Video size={16} /> YouTube
         </a>
-        <a className="admin-trigger" href="/admin">
-          Panel administrativo <ArrowUpRight size={15} />
+        <a className="admin-trigger" href="/forma">
+          Escuela FORMA <ArrowUpRight size={15} />
         </a>
       </div>
       <button

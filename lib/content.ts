@@ -19,6 +19,8 @@ export type ContentRow = {
   external_url: string | null
   thumbnail_url: string | null
   thumbnail_path: string | null
+  /** A qué subpágina pertenece. null = todavía sin asignar. */
+  seccion_id: string | null
   status: ContentStatus
   featured: boolean
   play_count: number

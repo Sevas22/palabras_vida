@@ -1,5 +1,10 @@
-import { ArrowUpRight, ChevronRight, Play } from 'lucide-react'
-import { getPublishedContent, getPublishedEvents, getPublishedResources } from '@/lib/queries'
+import { ChevronRight, Play } from 'lucide-react'
+import {
+  getPublishedContent,
+  getPublishedEvents,
+  getPublishedResources,
+  getSecciones,
+} from '@/lib/queries'
 import PlayerProvider from '@/components/site/player-provider'
 import SiteHeader from '@/components/site/site-header'
 import SiteFooter from '@/components/site/site-footer'
@@ -7,16 +12,18 @@ import VideoSection from '@/components/site/video-section'
 import PodcastSection from '@/components/site/podcast-section'
 import EventsSection from '@/components/site/events-section'
 import ResourcesSection from '@/components/site/resources-section'
+import SeccionesSection from '@/components/site/secciones-section'
 
 // El contenido se refresca cada minuto sin tener que reconstruir el sitio.
 export const revalidate = 60
 
 export default async function Page() {
-  const [videos, podcasts, eventos, recursos] = await Promise.all([
+  const [videos, podcasts, eventos, recursos, secciones] = await Promise.all([
     getPublishedContent('video', 3),
     getPublishedContent('audio', 6),
     getPublishedEvents(4),
     getPublishedResources(24),
+    getSecciones(),
   ])
 
   return (
@@ -69,6 +76,8 @@ export default async function Page() {
             </p>
           </div>
         </section>
+
+        <SeccionesSection items={secciones} />
 
         <VideoSection items={videos} />
         <PodcastSection items={podcasts} />

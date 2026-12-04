@@ -1,0 +1,122 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Eye, EyeOff } from 'lucide-react'
+import type { Clase } from '@/lib/catalogo'
+
+export default function EditorClase({ clase }: { clase: Clase }) {
+  const router = useRouter()
+
+  const [titulo, setTitulo] = useState(clase.titulo)
+  const [descripcion, setDescripcion] = useState(clase.descripcion)
+  const [semana, setSemana] = useState(String(clase.semana))
+  const [abreEn, setAbreEn] = useState(clase.abre_en ?? '')
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [guardado, setGuardado] = useState(false)
+
+  const enviar = async (cambios: Record<string, unknown>) => {
+    setOcupado(true)
+    setError(null)
+    setGuardado(false)
+
+    try {
+      const respuesta = await fetch(`/api/admin/clase/${clase.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cambios),
+      })
+
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}))
+        setError(datos.error ?? 'No se pudo guardar.')
+        return
+      }
+
+      setGuardado(true)
+      router.refresh()
+    } catch {
+      setError('No hay conexión con el servidor.')
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <div className="clase-editor escuela-panel">
+      <div className="clase-editor-campos">
+        <label>
+          Título de la clase
+          <input value={titulo} disabled={ocupado} onChange={(e) => setTitulo(e.target.value)} />
+        </label>
+
+        <label>
+          De qué trata
+          <textarea
+            rows={3}
+            value={descripcion}
+            disabled={ocupado}
+            onChange={(e) => setDescripcion(e.target.value)}
+          />
+        </label>
+
+        <div className="cohorte-fila">
+          <label>
+            Semana del módulo
+            <input
+              inputMode="numeric"
+              value={semana}
+              disabled={ocupado}
+              onChange={(e) => setSemana(e.target.value)}
+            />
+          </label>
+          <label>
+            O una fecha fija <span className="admin-opcional">opcional</span>
+            <input
+              type="date"
+              value={abreEn}
+              disabled={ocupado}
+              onChange={(e) => setAbreEn(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <p className="admin-ayuda">
+          Por defecto la clase se abre contando semanas desde que cada persona paga el módulo: la
+          semana 1 es el mismo día, la 2 a los siete días. Si pones una fecha fija, manda esa y
+          todo el grupo la ve el mismo día.
+        </p>
+
+        {error && <p className="form-error">{error}</p>}
+        {guardado && !error && <p className="admin-guardado">Guardado.</p>}
+
+        <div className="cohorte-acciones">
+          <button
+            className="boton-primario"
+            disabled={ocupado}
+            onClick={() =>
+              enviar({
+                titulo,
+                descripcion,
+                semana: Number(semana.replace(/[^\d]/g, '')) || 1,
+                abreEn: abreEn || null,
+              })
+            }
+          >
+            {ocupado ? 'Guardando...' : 'Guardar'}
+          </button>
+
+          <button
+            className={clase.publicada ? 'boton-suave' : 'boton-primario'}
+            disabled={ocupado}
+            onClick={() => enviar({ publicada: !clase.publicada })}
+          >
+            {clase.publicada ? <EyeOff size={14} /> : <Eye size={14} />}
+            {clase.publicada ? 'Ocultar la clase' : 'Publicar la clase'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

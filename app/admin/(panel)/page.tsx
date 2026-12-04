@@ -1,4 +1,4 @@
-import { getAdminDashboard } from '@/lib/queries'
+import { getAdminDashboard, getSecciones } from '@/lib/queries'
 import { formatDate } from '@/lib/format'
 import AdminHeader from '@/components/admin/admin-header'
 import ContentManager from '@/components/admin/content-manager'
@@ -9,7 +9,10 @@ export const metadata = { title: 'Contenido · Palabras de Vida' }
 export const dynamic = 'force-dynamic'
 
 export default async function AdminPage() {
-  const { items, stats, connectionError } = await getAdminDashboard()
+  const [{ items, stats, connectionError }, secciones] = await Promise.all([
+    getAdminDashboard(),
+    getSecciones(),
+  ])
 
   return (
     <>
@@ -45,7 +48,7 @@ export default async function AdminPage() {
           </div>
         </div>
 
-        <ContentManager items={items} />
+        <ContentManager items={items} secciones={secciones} />
       </div>
     </>
   )

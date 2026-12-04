@@ -2,13 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarDays, FileText, Library, LogOut } from 'lucide-react'
+import { BookOpen, CalendarDays, FileText, GraduationCap, Library, LogOut } from 'lucide-react'
 import Brand from '@/components/site/brand'
 
 const SECCIONES = [
   { href: '/admin', label: 'Contenido', icon: Library },
   { href: '/admin/eventos', label: 'Eventos', icon: CalendarDays },
   { href: '/admin/recursos', label: 'Recursos', icon: FileText },
+  { href: '/admin/escuela', label: 'Escuela FORMA', icon: GraduationCap },
+  { href: '/admin/catalogo', label: 'Catálogo', icon: BookOpen },
 ]
 
 export default function AdminSidebar() {

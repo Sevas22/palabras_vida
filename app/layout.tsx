@@ -14,6 +14,12 @@ export const viewport: Viewport = {
   userScalable: true,
 }
 
+/**
+ * El script de analíticas lo sirve Vercel, no la aplicación. Si se monta
+ * fuera de Vercel —al compilar en local, o el día que esto viva en un VPS—
+ * el navegador pide un archivo que nadie responde y deja un error 404 en la
+ * consola de cada página. Por eso la condición es VERCEL y no NODE_ENV.
+ */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="es" className="bg-[#f7f5f0]"><body className="antialiased">{children}{process.env.NODE_ENV === 'production' && <Analytics />}</body></html>
+  return <html lang="es" className="bg-[#f7f5f0]"><body className="antialiased">{children}{process.env.VERCEL === '1' && <Analytics />}</body></html>
 }

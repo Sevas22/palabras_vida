@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import { db } from '@/lib/db'
 import { createStorageClient } from '@/lib/supabase-admin'
 import { MEDIA_BUCKET } from '@/lib/storage'
@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Publicar / despublicar y editar los campos de texto. */
 export async function PATCH(request: Request, { params }: Context) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 
@@ -19,7 +19,12 @@ export async function PATCH(request: Request, { params }: Context) {
     return NextResponse.json({ error: 'Identificador inválido.' }, { status: 400 })
   }
 
-  let body: { status?: 'draft' | 'published'; title?: string; description?: string }
+  let body: {
+    status?: 'draft' | 'published'
+    title?: string
+    description?: string
+    seccionId?: string | null
+  }
   try {
     body = await request.json()
   } catch {
@@ -30,7 +35,18 @@ export async function PATCH(request: Request, { params }: Context) {
   const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : null
   const description = typeof body.description === 'string' ? body.description.trim() : null
 
-  if (!changesStatus && title === null && description === null) {
+  // Mandar seccionId en null significa "quítale el programa", que es
+  // distinto de no mandarlo —"déjalo como está"—. Por eso se mira si la
+  // clave viene, y no solo si trae valor.
+  const cambiaSeccion = 'seccionId' in body
+  const seccionId =
+    typeof body.seccionId === 'string' && body.seccionId.trim() ? body.seccionId.trim() : null
+
+  if (cambiaSeccion && seccionId && !UUID.test(seccionId)) {
+    return NextResponse.json({ error: 'La sección elegida no es válida.' }, { status: 400 })
+  }
+
+  if (!changesStatus && !cambiaSeccion && title === null && description === null) {
     return NextResponse.json({ error: 'Nada que actualizar.' }, { status: 400 })
   }
 
@@ -48,7 +64,11 @@ export async function PATCH(request: Request, { params }: Context) {
                          else published_at
                        end,
         title        = coalesce(${title}::text, title),
-        description  = coalesce(${description}::text, description)
+        description  = coalesce(${description}::text, description),
+        seccion_id   = case
+                         when ${cambiaSeccion}::boolean then ${seccionId}::uuid
+                         else seccion_id
+                       end
       where id = ${id}::uuid
       returning id
     `
@@ -65,7 +85,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
 /** Borra la fila y, si el archivo vivía en nuestro bucket, también el archivo. */
 export async function DELETE(_request: Request, { params }: Context) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 

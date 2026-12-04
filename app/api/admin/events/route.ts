@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import { db } from '@/lib/db'
 import { slugify } from '@/lib/content'
 import type { Recurrence } from '@/lib/events'
@@ -50,7 +50,7 @@ function validar(body: Payload): string | null {
 }
 
 export async function POST(request: Request) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 

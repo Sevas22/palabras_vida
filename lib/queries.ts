@@ -3,6 +3,26 @@ import { db } from '@/lib/db'
 import { toContentItem, type ContentItem, type ContentKind } from '@/lib/content'
 import { toEventItem, type EventItem } from '@/lib/events'
 import { toResourceItem, type ResourceItem } from '@/lib/resources'
+import { toSeccion, type Seccion } from '@/lib/secciones'
+import { toEscuela, type Escuela } from '@/lib/escuelas'
+import {
+  toClase,
+  toMaterial,
+  toModulo,
+  type Clase,
+  type Material,
+  type Modulo,
+} from '@/lib/catalogo'
+import {
+  toCodigoAcceso,
+  toCohorte,
+  toInscripcion,
+  toPago,
+  type CodigoAcceso,
+  type Cohorte,
+  type EstadoInscripcion,
+  type Inscripcion,
+} from '@/lib/inscripciones'
 
 export type AdminStats = {
   total: number
@@ -197,5 +217,619 @@ export async function getAdminResources(): Promise<{ items: ResourceItem[]; erro
     return { items: rows.map(toResourceItem), error: null }
   } catch (error) {
     return { items: [], error: describeDbError((error as Error).message) }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Secciones del sitio gratuito
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Las subpáginas activas con cuántas piezas publicadas tiene cada una.
+ *
+ * El conteo lo hace Postgres en el mismo viaje: traer las secciones y luego
+ * preguntar una por una serían cinco consultas para pintar un bloque.
+ */
+export async function getSecciones(): Promise<Seccion[]> {
+  try {
+    const rows = await db()`
+      select s.*, count(c.id) filter (where c.status = 'published') as publicados
+      from secciones s
+      left join content c on c.seccion_id = s.id
+      where s.activa
+      group by s.id
+      order by s.orden, s.nombre
+    `
+    return rows.map(toSeccion)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer las secciones:', (error as Error).message)
+    return []
+  }
+}
+
+export async function getSeccionPorSlug(slug: string): Promise<Seccion | null> {
+  try {
+    const rows = await db()`
+      select * from secciones where slug = ${slug} and activa limit 1
+    `
+    return rows.length > 0 ? toSeccion(rows[0]) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer la sección:', (error as Error).message)
+    return null
+  }
+}
+
+/** Contenido publicado de una subpágina, lo más reciente primero. */
+export async function getContenidoDeSeccion(seccionId: string, limit = 24): Promise<ContentItem[]> {
+  try {
+    const rows = await db()`
+      select * from content
+      where seccion_id = ${seccionId}::uuid and status = 'published'
+      order by published_at desc nulls last
+      limit ${limit}
+    `
+    return rows.map(toContentItem)
+  } catch (error) {
+    console.error('[queries] no se pudo leer el contenido de la sección:', (error as Error).message)
+    return []
+  }
+}
+
+/** El panel ve también las apagadas, para poder volver a encenderlas. */
+export async function getAdminSecciones(): Promise<{ items: Seccion[]; error: string | null }> {
+  try {
+    const rows = await db()`
+      select s.*, count(c.id) filter (where c.status = 'published') as publicados
+      from secciones s
+      left join content c on c.seccion_id = s.id
+      group by s.id
+      order by s.orden, s.nombre
+    `
+    return { items: rows.map(toSeccion), error: null }
+  } catch (error) {
+    return { items: [], error: describeDbError((error as Error).message) }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Escuelas de FORMA
+// ═══════════════════════════════════════════════════════════════════════
+
+export async function getEscuelas(): Promise<Escuela[]> {
+  try {
+    const rows = await db()`select * from escuelas where activa order by orden, nombre`
+    return rows.map(toEscuela)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer las escuelas:', (error as Error).message)
+    return []
+  }
+}
+
+export async function getEscuelaPorSlug(slug: string): Promise<Escuela | null> {
+  try {
+    const rows = await db()`select * from escuelas where slug = ${slug} and activa limit 1`
+    return rows.length > 0 ? toEscuela(rows[0]) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer la escuela:', (error as Error).message)
+    return null
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Matrícula de FORMA
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Cohortes a las que alguien puede apuntarse ahora mismo.
+ *
+ * El conteo de inscritos va en una subconsulta para poder descartar las que
+ * ya llenaron el cupo sin traerse todas las filas de inscripciones.
+ */
+export async function getCohortesAbiertas(): Promise<Cohorte[]> {
+  try {
+    const rows = await db()`
+      select
+        c.*,
+        e.nombre as escuela_nombre,
+        e.slug   as escuela_slug,
+        e.color  as escuela_color,
+        (select count(*) from inscripciones i
+          where i.cohorte_id = c.id and i.estado = 'aprobada') as inscritos
+      from cohortes c
+      join escuelas e on e.id = c.escuela_id
+      where c.estado = 'inscripciones' and e.activa
+      order by e.orden, c.fecha_inicio nulls last
+    `
+    return rows.map(toCohorte)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer las cohortes:', (error as Error).message)
+    return []
+  }
+}
+
+export async function getCohortePorId(id: string): Promise<Cohorte | null> {
+  try {
+    const rows = await db()`
+      select
+        c.*,
+        e.nombre as escuela_nombre,
+        e.slug   as escuela_slug,
+        e.color  as escuela_color,
+        (select count(*) from inscripciones i
+          where i.cohorte_id = c.id and i.estado = 'aprobada') as inscritos
+      from cohortes c
+      join escuelas e on e.id = c.escuela_id
+      where c.id = ${id}::uuid
+      limit 1
+    `
+    return rows.length > 0 ? toCohorte(rows[0]) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer la cohorte:', (error as Error).message)
+    return null
+  }
+}
+
+/** Las inscripciones de una persona, con sus pagos. Es lo que ve en su aula. */
+export async function getInscripcionesDeUsuario(usuarioId: string): Promise<Inscripcion[]> {
+  try {
+    const sql = db()
+
+    const [filas, pagos] = await Promise.all([
+      sql`
+        select
+          i.*,
+          c.nombre as cohorte_nombre,
+          e.nombre as escuela_nombre,
+          e.slug   as escuela_slug,
+          e.color  as escuela_color
+        from inscripciones i
+        join cohortes c on c.id = i.cohorte_id
+        join escuelas e on e.id = c.escuela_id
+        where i.usuario_id = ${usuarioId}::uuid
+        order by i.created_at desc
+      `,
+      sql`
+        select p.*
+        from pagos p
+        join inscripciones i on i.id = p.inscripcion_id
+        where i.usuario_id = ${usuarioId}::uuid
+        order by p.created_at desc
+      `,
+    ])
+
+    // Se cosen en memoria en vez de con un join: un join duplicaría la fila
+    // de la inscripción por cada pago y habría que deshacerlo igual.
+    const porInscripcion = new Map<string, ReturnType<typeof toPago>[]>()
+    for (const fila of pagos) {
+      const pago = toPago(fila)
+      porInscripcion.set(pago.inscripcion_id, [
+        ...(porInscripcion.get(pago.inscripcion_id) ?? []),
+        pago,
+      ])
+    }
+
+    return filas.map((fila) => {
+      const inscripcion = toInscripcion(fila)
+      return { ...inscripcion, pagos: porInscripcion.get(inscripcion.id) ?? [] }
+    })
+  } catch (error) {
+    console.error('[queries] no se pudieron leer las inscripciones:', (error as Error).message)
+    return []
+  }
+}
+
+export type BandejaInscripciones = {
+  items: Inscripcion[]
+  pendientes: number
+  error: string | null
+}
+
+/**
+ * La bandeja del administrador.
+ *
+ * Trae los datos de contacto de quien se inscribe porque son justo los que
+ * hacen falta para resolver un caso dudoso: llamar y preguntar por el pago.
+ *
+ * Los comprobantes NO se firman aquí. Cada uno se pide al abrirlo, por
+ * /api/admin/comprobante/[id]: firmar veinte enlaces para que el admin mire
+ * dos serían dieciocho viajes a Supabase para nada, y dejaría enlaces
+ * válidos dentro del HTML de la página.
+ */
+export async function getBandejaInscripciones(
+  estado?: EstadoInscripcion,
+): Promise<BandejaInscripciones> {
+  try {
+    const sql = db()
+    const filtro = estado ?? null
+
+    const [filas, pagos, cuenta] = await Promise.all([
+      sql`
+        select
+          i.*,
+          c.nombre as cohorte_nombre,
+          e.nombre as escuela_nombre,
+          e.slug   as escuela_slug,
+          e.color  as escuela_color,
+          trim(u.nombre || ' ' || u.apellido) as usuario_nombre,
+          u.email     as usuario_email,
+          u.telefono  as usuario_telefono,
+          u.documento as usuario_documento
+        from inscripciones i
+        join cohortes c on c.id = i.cohorte_id
+        join escuelas e on e.id = c.escuela_id
+        join usuarios u on u.id = i.usuario_id
+        where (${filtro}::text is null or i.estado = ${filtro}::text)
+        order by
+          case when i.estado = 'pendiente' then 0 else 1 end,
+          i.created_at desc
+        limit 200
+      `,
+      sql`
+        select p.* from pagos p order by p.created_at desc limit 500
+      `,
+      sql`select count(*) as n from inscripciones where estado = 'pendiente'`,
+    ])
+
+    const porInscripcion = new Map<string, ReturnType<typeof toPago>[]>()
+    for (const fila of pagos) {
+      const pago = toPago(fila)
+      porInscripcion.set(pago.inscripcion_id, [
+        ...(porInscripcion.get(pago.inscripcion_id) ?? []),
+        pago,
+      ])
+    }
+
+    return {
+      items: filas.map((fila) => {
+        const inscripcion = toInscripcion(fila)
+        return { ...inscripcion, pagos: porInscripcion.get(inscripcion.id) ?? [] }
+      }),
+      pendientes: Number(cuenta[0].n),
+      error: null,
+    }
+  } catch (error) {
+    return { items: [], pendientes: 0, error: describeDbError((error as Error).message) }
+  }
+}
+
+/** Todas las cohortes para el panel, incluidas las de borrador. */
+export async function getAdminCohortes(): Promise<{ items: Cohorte[]; error: string | null }> {
+  try {
+    const rows = await db()`
+      select
+        c.*,
+        e.nombre as escuela_nombre,
+        e.slug   as escuela_slug,
+        e.color  as escuela_color,
+        (select count(*) from inscripciones i
+          where i.cohorte_id = c.id and i.estado = 'aprobada') as inscritos
+      from cohortes c
+      join escuelas e on e.id = c.escuela_id
+      order by e.orden, c.created_at desc
+    `
+    return { items: rows.map(toCohorte), error: null }
+  } catch (error) {
+    return { items: [], error: describeDbError((error as Error).message) }
+  }
+}
+
+/** Los códigos de acceso, para que el admin vea cuáles siguen vivos. */
+export async function getCodigosAcceso(): Promise<CodigoAcceso[]> {
+  try {
+    const rows = await db()`
+      select
+        k.*,
+        c.nombre as cohorte_nombre,
+        e.nombre as escuela_nombre,
+        e.color  as escuela_color
+      from codigos_acceso k
+      join cohortes c on c.id = k.cohorte_id
+      join escuelas e on e.id = c.escuela_id
+      order by k.created_at desc
+      limit 100
+    `
+    return rows.map(toCodigoAcceso)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los códigos:', (error as Error).message)
+    return []
+  }
+}
+
+/** La ruta del comprobante de un pago, para poder firmarla. */
+export async function getRutaComprobante(pagoId: string): Promise<string | null> {
+  try {
+    const rows = await db()`select comprobante_path from pagos where id = ${pagoId}::uuid limit 1`
+    return rows.length > 0 ? (rows[0].comprobante_path as string) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer el comprobante:', (error as Error).message)
+    return null
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//   EL CATÁLOGO DE FORMA — módulos, clases y materiales
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * El aula: los módulos publicados de las escuelas donde está aprobada, con
+ * sus clases y con qué tiene abierto.
+ *
+ * Son cuatro consultas en paralelo que se cosen en memoria. Un solo join
+ * traería la fila del módulo repetida por cada clase y por cada acceso, y
+ * habría que deshacerlo igual.
+ */
+export async function getModulosParaUsuario(usuarioId: string): Promise<Modulo[]> {
+  try {
+    const sql = db()
+
+    const [modulos, clases, accesos, pendientes] = await Promise.all([
+      sql`
+        select
+          m.*,
+          e.nombre as escuela_nombre,
+          e.slug   as escuela_slug,
+          e.color  as escuela_color
+        from modulos m
+        join escuelas e on e.id = m.escuela_id
+        where m.publicado and exists (
+          select 1 from inscripciones i
+          join cohortes co on co.id = i.cohorte_id
+          where i.usuario_id = ${usuarioId}::uuid
+            and i.estado = 'aprobada'
+            and co.escuela_id = m.escuela_id
+        )
+        order by e.orden, m.numero
+      `,
+      sql`
+        select
+          c.*,
+          (select count(*) from materiales ma where ma.clase_id = c.id) as materiales_n
+        from clases c
+        join modulos m on m.id = c.modulo_id
+        where c.publicada and m.publicado and exists (
+          select 1 from inscripciones i
+          join cohortes co on co.id = i.cohorte_id
+          where i.usuario_id = ${usuarioId}::uuid
+            and i.estado = 'aprobada'
+            and co.escuela_id = m.escuela_id
+        )
+        order by m.numero, c.numero
+      `,
+      sql`
+        select modulo_id, clase_id, created_at
+        from accesos
+        where usuario_id = ${usuarioId}::uuid
+      `,
+      sql`
+        select p.modulo_id
+        from pagos p
+        join inscripciones i on i.id = p.inscripcion_id
+        where i.usuario_id = ${usuarioId}::uuid
+          and p.estado = 'pendiente'
+          and p.modulo_id is not null
+      `,
+    ])
+
+    const porModulo = new Map<string, Clase[]>()
+    for (const fila of clases) {
+      const clase = toClase(fila)
+      porModulo.set(clase.modulo_id, [...(porModulo.get(clase.modulo_id) ?? []), clase])
+    }
+
+    const desdeCuando = new Map<string, string>()
+    for (const fila of accesos) {
+      if (!fila.modulo_id) continue
+      const cuando = fila.created_at instanceof Date
+        ? fila.created_at.toISOString()
+        : String(fila.created_at)
+      desdeCuando.set(fila.modulo_id as string, cuando)
+    }
+
+    const esperando = new Set(pendientes.map((fila) => fila.modulo_id as string))
+
+    return modulos.map((fila) => {
+      const modulo = toModulo(fila)
+      return {
+        ...modulo,
+        clases: porModulo.get(modulo.id) ?? [],
+        tieneAcceso: desdeCuando.has(modulo.id),
+        accesoDesde: desdeCuando.get(modulo.id) ?? null,
+        pagoPendiente: esperando.has(modulo.id),
+      }
+    })
+  } catch (error) {
+    console.error('[queries] no se pudo leer el aula:', (error as Error).message)
+    return []
+  }
+}
+
+/** Un módulo con los datos de su escuela. Para la pantalla de compra. */
+export async function getModuloPorId(id: string): Promise<Modulo | null> {
+  try {
+    const rows = await db()`
+      select
+        m.*,
+        e.nombre as escuela_nombre,
+        e.slug   as escuela_slug,
+        e.color  as escuela_color
+      from modulos m
+      join escuelas e on e.id = m.escuela_id
+      where m.id = ${id}::uuid
+      limit 1
+    `
+    return rows.length > 0 ? toModulo(rows[0]) : null
+  } catch (error) {
+    console.error('[queries] no se pudo leer el módulo:', (error as Error).message)
+    return null
+  }
+}
+
+/** Los materiales de una clase. Las URLs se firman aparte, con lib/acceso. */
+export async function getMaterialesDeClase(claseId: string): Promise<Material[]> {
+  try {
+    const rows = await db()`
+      select * from materiales where clase_id = ${claseId}::uuid order by orden, created_at
+    `
+    return rows.map(toMaterial)
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los materiales:', (error as Error).message)
+    return []
+  }
+}
+
+export type CatalogoAdmin = {
+  modulos: Modulo[]
+  error: string | null
+}
+
+/**
+ * Todo el catálogo para el panel, publicado o no.
+ *
+ * Son 40 módulos y 240 clases: caben de sobra en dos consultas, y tenerlo
+ * todo de una vez deja al administrador moverse por el árbol sin recargar.
+ */
+export async function getCatalogoAdmin(): Promise<CatalogoAdmin> {
+  try {
+    const sql = db()
+
+    const [modulos, clases] = await Promise.all([
+      sql`
+        select
+          m.*,
+          e.nombre as escuela_nombre,
+          e.slug   as escuela_slug,
+          e.color  as escuela_color,
+          (select count(*) from accesos a where a.modulo_id = m.id) as alumnos_n
+        from modulos m
+        join escuelas e on e.id = m.escuela_id
+        order by e.orden, m.numero
+      `,
+      sql`
+        select
+          c.*,
+          (select count(*) from materiales ma where ma.clase_id = c.id) as materiales_n
+        from clases c
+        order by c.numero
+      `,
+    ])
+
+    const porModulo = new Map<string, Clase[]>()
+    for (const fila of clases) {
+      const clase = toClase(fila)
+      porModulo.set(clase.modulo_id, [...(porModulo.get(clase.modulo_id) ?? []), clase])
+    }
+
+    return {
+      modulos: modulos.map((fila) => ({
+        ...toModulo(fila),
+        clases: porModulo.get(fila.id as string) ?? [],
+      })),
+      error: null,
+    }
+  } catch (error) {
+    return { modulos: [], error: describeDbError((error as Error).message) }
+  }
+}
+
+/** Una clase con su módulo y su escuela, para la pantalla del panel. */
+export async function getClaseAdmin(claseId: string) {
+  try {
+    const rows = await db()`
+      select
+        c.*,
+        m.id      as modulo_id,
+        m.numero  as modulo_numero,
+        m.nombre  as modulo_nombre,
+        e.nombre  as escuela_nombre,
+        e.color   as escuela_color
+      from clases c
+      join modulos m on m.id = c.modulo_id
+      join escuelas e on e.id = m.escuela_id
+      where c.id = ${claseId}::uuid
+      limit 1
+    `
+
+    if (rows.length === 0) return null
+
+    return {
+      clase: toClase(rows[0]),
+      moduloNumero: Number(rows[0].modulo_numero),
+      moduloNombre: rows[0].modulo_nombre as string,
+      escuelaNombre: rows[0].escuela_nombre as string,
+      escuelaColor: rows[0].escuela_color as string,
+    }
+  } catch (error) {
+    console.error('[queries] no se pudo leer la clase:', (error as Error).message)
+    return null
+  }
+}
+
+
+export type PagoDeModulo = {
+  id: string
+  usuario_id: string
+  usuario_nombre: string
+  usuario_email: string
+  usuario_telefono: string | null
+  modulo_id: string
+  modulo_numero: number
+  modulo_nombre: string
+  modulo_precio: number
+  escuela_nombre: string
+  escuela_color: string
+  monto_cop: number | null
+  metodo: string | null
+  referencia: string | null
+  estado: string
+  created_at: string
+}
+
+/**
+ * Los pagos de módulos sueltos que esperan revisión.
+ *
+ * Van aparte de la bandeja de inscripciones porque son otra pregunta: allí
+ * se decide si alguien entra a la escuela, aquí si se le abre el módulo 7 a
+ * quien lleva seis meses dentro. Solo salen los de gente ya aprobada; el
+ * pago del módulo 1 viaja con su inscripción y se resuelve allá.
+ */
+export async function getPagosDeModulos(): Promise<PagoDeModulo[]> {
+  try {
+    const rows = await db()`
+      select
+        p.id, p.monto_cop, p.metodo, p.referencia, p.estado, p.created_at,
+        i.usuario_id,
+        trim(u.nombre || ' ' || u.apellido) as usuario_nombre,
+        u.email    as usuario_email,
+        u.telefono as usuario_telefono,
+        m.id     as modulo_id,
+        m.numero as modulo_numero,
+        m.nombre as modulo_nombre,
+        m.precio_cop as modulo_precio,
+        e.nombre as escuela_nombre,
+        e.color  as escuela_color
+      from pagos p
+      join inscripciones i on i.id = p.inscripcion_id
+      join usuarios u on u.id = i.usuario_id
+      join modulos m on m.id = p.modulo_id
+      join escuelas e on e.id = m.escuela_id
+      where p.modulo_id is not null
+        and p.estado = 'pendiente'
+        and i.estado = 'aprobada'
+      order by p.created_at desc
+      limit 200
+    `
+
+    return rows.map((fila) => ({
+      ...(fila as unknown as PagoDeModulo),
+      modulo_numero: Number(fila.modulo_numero),
+      modulo_precio: Number(fila.modulo_precio),
+      monto_cop: fila.monto_cop == null ? null : Number(fila.monto_cop),
+      created_at:
+        fila.created_at instanceof Date ? fila.created_at.toISOString() : String(fila.created_at),
+    }))
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los pagos:', (error as Error).message)
+    return []
   }
 }

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { hasValidSession } from '@/lib/auth'
+import { esAdministrador } from '@/lib/guardia'
 import { db } from '@/lib/db'
 import { borrarDelBucket, UUID } from '@/lib/admin-storage'
 
 type Context = { params: Promise<{ id: string }> }
 
 export async function PATCH(request: Request, { params }: Context) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 
@@ -45,7 +45,7 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
-  if (!(await hasValidSession())) {
+  if (!(await esAdministrador())) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 

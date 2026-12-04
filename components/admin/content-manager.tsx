@@ -4,12 +4,19 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, FileAudio, FileVideo, Plus, Search, Trash2 } from 'lucide-react'
 import type { ContentItem } from '@/lib/content'
+import type { Seccion } from '@/lib/secciones'
 import { contentMeta, formatDate } from '@/lib/format'
 import UploadDialog from './upload-dialog'
 
 type Filter = 'todos' | 'audio' | 'video'
 
-export default function ContentManager({ items }: { items: ContentItem[] }) {
+export default function ContentManager({
+  items,
+  secciones,
+}: {
+  items: ContentItem[]
+  secciones: Seccion[]
+}) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('todos')
@@ -52,6 +59,22 @@ export default function ContentManager({ items }: { items: ContentItem[] }) {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: item.status === 'published' ? 'draft' : 'published' }),
+      }),
+    )
+
+  /**
+   * Cambia el programa al que pertenece una pieza.
+   *
+   * Va aquí, en la fila, y no dentro de un formulario de edición porque lo
+   * normal es tener que recolocar varias de una sentada: todo el contenido
+   * anterior a las subpáginas quedó sin asignar.
+   */
+  const cambiarSeccion = (item: ContentItem, seccionId: string) =>
+    mutate(item.id, () =>
+      fetch(`/api/admin/content/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seccionId: seccionId || null }),
       }),
     )
 
@@ -128,7 +151,23 @@ export default function ContentManager({ items }: { items: ContentItem[] }) {
                 </span>
                 <span>
                   <strong>{item.title}</strong>
-                  <small>{contentMeta(item)}</small>
+                  <small className="fila-meta">
+                    {contentMeta(item)}
+                    <select
+                      className="seccion-select"
+                      aria-label={`Programa de ${item.title}`}
+                      value={item.seccion_id ?? ''}
+                      disabled={pendingId === item.id}
+                      onChange={(event) => cambiarSeccion(item, event.target.value)}
+                    >
+                      <option value="">Sin programa</option>
+                      {secciones.map((seccion) => (
+                        <option key={seccion.id} value={seccion.id}>
+                          {seccion.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </small>
                 </span>
               </span>
 
@@ -167,7 +206,7 @@ export default function ContentManager({ items }: { items: ContentItem[] }) {
         )}
       </div>
 
-      {uploadOpen && <UploadDialog onClose={() => setUploadOpen(false)} />}
+      {uploadOpen && <UploadDialog secciones={secciones} onClose={() => setUploadOpen(false)} />}
     </>
   )
 }

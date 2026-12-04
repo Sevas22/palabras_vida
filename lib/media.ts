@@ -61,3 +61,73 @@ export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 export function isAllowedDocument(mimeType: string) {
   return DOCUMENT_MIME_TYPES.includes(mimeType)
 }
+
+/**
+ * Comprobantes de pago.
+ *
+ * Se admite HEIC porque es lo que sale de un iPhone sin convertir, y PDF
+ * porque es lo que descarga la app del banco. Si solo aceptáramos jpg/png,
+ * media congregación tendría que aprender a convertir un archivo antes de
+ * poder inscribirse.
+ */
+export const COMPROBANTE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'application/pdf',
+]
+
+export const COMPROBANTE_ACCEPT_ATTRIBUTE = COMPROBANTE_MIME_TYPES.concat(
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.heic',
+  '.pdf',
+).join(',')
+
+/** Es la foto de un recibo; 10 MB sobra incluso para una captura sin comprimir. */
+export const MAX_COMPROBANTE_BYTES = 10 * 1024 * 1024
+
+export function isAllowedComprobante(mimeType: string) {
+  return COMPROBANTE_MIME_TYPES.includes(mimeType)
+}
+
+// ─── Material de las clases de FORMA ──────────────────────────────────
+//
+// Lista más ancha que las otras porque una clase puede traer el video, el
+// audio para quien va en bus, la guía en PDF y una imagen del esquema.
+export const MATERIAL_MIME_TYPES = [
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]
+
+export const MATERIAL_ACCEPT_ATTRIBUTE = MATERIAL_MIME_TYPES.concat(
+  '.mp4', '.mov', '.webm', '.mp3', '.m4a', '.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png',
+).join(',')
+
+/** 50 MB: el techo del plan gratuito de Supabase, no una decisión nuestra. */
+export const MAX_MATERIAL_BYTES = 50 * 1024 * 1024
+
+export function isAllowedMaterial(mimeType: string) {
+  return MATERIAL_MIME_TYPES.includes(mimeType)
+}
+
+/** De qué tipo es un archivo, para no hacérselo elegir al administrador. */
+export function tipoDeMaterial(mimeType: string) {
+  if (mimeType.startsWith('video/')) return 'video' as const
+  if (mimeType.startsWith('audio/')) return 'audio' as const
+  if (mimeType.startsWith('image/')) return 'imagen' as const
+  return 'pdf' as const
+}
