@@ -11,6 +11,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
+import { sslPara } from './ca-supabase.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
 const MIGRATIONS_DIR = join(ROOT, 'db', 'neon', 'migrations')
@@ -50,7 +51,7 @@ url.searchParams.delete('channel_binding')
 
 const client = new pg.Client({
   connectionString: url.toString(),
-  ssl: { rejectUnauthorized: true },
+  ssl: sslPara(url.hostname, ROOT),
 })
 await client.connect()
 

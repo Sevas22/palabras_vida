@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowUpRight, Check, Clock3, Lock, Play, RotateCcw, X } from 'lucide-react'
 import {
-  getCohortesAbiertas,
+  getCohortesParaInscribirse,
   getEscuelas,
   getInscripcionesDeUsuario,
   getModulosParaUsuario,
@@ -10,7 +10,6 @@ import {
 import {
   ETIQUETA_INSCRIPCION,
   formatearFechaSuelta,
-  formatearPesos,
   type EstadoInscripcion,
   type Inscripcion,
 } from '@/lib/inscripciones'
@@ -34,9 +33,11 @@ function explicacion(inscripcion: Inscripcion) {
     case 'pendiente':
       return 'Estamos revisando tu comprobante. En cuanto quede aprobado te abrimos el primer módulo.'
     case 'aprobada':
-      return inscripcion.via === 'codigo'
-        ? 'Entraste con código. Ya tienes el cupo.'
-        : 'Tu pago quedó aprobado. Ya tienes el cupo.'
+      // La vía importa: a quien el administrador le abrió la puerta a mano
+      // nunca pagó nada, y decirle que su pago quedó aprobado lo confunde.
+      if (inscripcion.via === 'codigo') return 'Entraste con código. Ya tienes el cupo.'
+      if (inscripcion.via === 'regalo') return 'Te abrimos el cupo desde la escuela. Ya puedes entrar.'
+      return 'Tu pago quedó aprobado. Ya tienes el cupo.'
     case 'rechazada':
       return inscripcion.motivo_rechazo || 'No pudimos validar el pago. Escríbenos y lo revisamos.'
     case 'cancelada':
@@ -70,9 +71,13 @@ function ModuloCard({ modulo }: { modulo: Modulo }) {
             <Clock3 size={13} /> En revisión
           </span>
         ) : (
-          <Link className="forma-boton forma-boton-claro forma-boton-chico" href={`/forma/modulo/${modulo.id}`}>
-            {formatearPesos(modulo.precio_cop)} <ArrowUpRight size={14} />
-          </Link>
+          // Los módulos los abre la escuela, uno a uno, cuando le toca a la
+          // persona. Por eso aquí no hay botón de pagar: no hay nada que la
+          // persona pueda hacer desde su lado, y un precio con flecha prometería
+          // lo contrario.
+          <span className="forma-modulo-estado es-cerrado">
+            <Lock size={13} /> Todavía no
+          </span>
         )}
       </header>
 
@@ -85,7 +90,9 @@ function ModuloCard({ modulo }: { modulo: Modulo }) {
                 <span className="forma-clase-texto">
                   <strong>{clase.titulo}</strong>
                   {clase.estado === 'proxima' && <small>{cuandoSeAbre(clase.disponibleEl)}</small>}
-                  {clase.estado === 'bloqueada' && <small>Se abre al pagar el módulo</small>}
+                  {clase.estado === 'bloqueada' && (
+                    <small>Se abre cuando te abran el módulo</small>
+                  )}
                 </span>
                 {clase.estado === 'abierta' ? (
                   <Play size={15} />
@@ -117,16 +124,16 @@ export default async function AulaPage() {
   const usuario = await usuarioActual()
   if (!usuario) redirect('/forma/entrar')
 
-  const [mias, abiertas, escuelas, modulos] = await Promise.all([
+  const [mias, inscribibles, escuelas, modulos] = await Promise.all([
     getInscripcionesDeUsuario(usuario.id),
-    getCohortesAbiertas(),
+    getCohortesParaInscribirse(),
     getEscuelas(),
     getModulosParaUsuario(usuario.id),
   ])
 
   const activas = mias.filter((i) => i.estado === 'pendiente' || i.estado === 'aprobada')
   const yaSolicitadas = activas.map((i) => i.cohorte_id)
-  const puedeInscribirse = abiertas.some((c) => !yaSolicitadas.includes(c.id) && c.hayCupo)
+  const puedeInscribirse = inscribibles.some((c) => !yaSolicitadas.includes(c.id) && c.hayCupo)
 
   // Los módulos vienen ordenados por escuela y número, así que agruparlos es
   // recorrerlos una vez. Rehacer el orden aquí sería deshacer el del ORDER BY.
@@ -185,8 +192,8 @@ export default async function AulaPage() {
               <section key={escuelaId} className="forma-modulos-escuela">
                 <h2 className="forma-aula-titulo">{suyos[0].escuela_nombre}</h2>
                 <p className="forma-modulos-ayuda">
-                  Diez módulos de seis clases. Cada módulo se paga aparte y sus clases se abren de
-                  a una por semana desde el día que lo pagas.
+                  Diez módulos de seis clases. La escuela te va abriendo los módulos, y las clases
+                  de cada uno salen de a una por semana desde el día que te lo abren.
                 </p>
                 {suyos.map((modulo) => (
                   <ModuloCard key={modulo.id} modulo={modulo} />
@@ -205,9 +212,10 @@ export default async function AulaPage() {
                   : 'Elige tu escuela para empezar'}
               </strong>
               <p>
-                Las inscripciones están abiertas
-                {abiertas[0]?.fecha_inicio &&
-                  ` y la próxima promoción empieza el ${formatearFechaSuelta(abiertas[0].fecha_inicio)}`}
+                Consignas, le tomas una foto al comprobante y lo subes. Te abrimos el contenido en
+                cuanto lo revisemos
+                {inscribibles[0]?.fecha_inicio &&
+                  `. La próxima promoción empieza el ${formatearFechaSuelta(inscribibles[0].fecha_inicio)}`}
                 .
               </p>
             </div>
@@ -222,9 +230,8 @@ export default async function AulaPage() {
               <div>
                 <strong>Todavía no estás inscrito en ninguna escuela.</strong>
                 <p>
-                  Las inscripciones se abren en los próximos días. Cuando estén listas podrás
-                  elegir tu escuela, subir el comprobante de pago y empezar en cuanto te
-                  aprobemos.
+                  Ahora mismo no hay ninguna escuela abierta a la que apuntarte. Escríbenos y te
+                  decimos cuándo empieza la próxima.
                 </p>
               </div>
             </div>

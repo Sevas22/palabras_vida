@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
-import { getCohortesAbiertas, getInscripcionesDeUsuario } from '@/lib/queries'
+import { getCohortesParaInscribirse, getInscripcionesDeUsuario } from '@/lib/queries'
 import { usuarioActual } from '@/lib/sesion'
 import InscripcionForm from '@/components/forma/inscripcion-form'
 import CodigoForm from '@/components/forma/codigo-form'
@@ -14,7 +14,7 @@ export default async function InscripcionPage() {
   if (!usuario) redirect('/forma/entrar')
 
   const [cohortes, mias] = await Promise.all([
-    getCohortesAbiertas(),
+    getCohortesParaInscribirse(),
     getInscripcionesDeUsuario(usuario.id),
   ])
 

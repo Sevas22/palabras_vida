@@ -9,7 +9,8 @@
 export type EstadoCohorte = 'borrador' | 'inscripciones' | 'en_curso' | 'cerrada'
 export type EstadoInscripcion = 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada'
 export type EstadoPago = 'pendiente' | 'aprobado' | 'rechazado'
-export type ViaInscripcion = 'comprobante' | 'codigo'
+/** 'regalo': se la abrió el administrador a mano, sin pago y sin código. */
+export type ViaInscripcion = 'comprobante' | 'codigo' | 'regalo'
 
 export type CohorteRow = {
   id: string

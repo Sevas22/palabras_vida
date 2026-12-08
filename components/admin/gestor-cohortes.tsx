@@ -92,10 +92,12 @@ export default function GestorCohortes({ items }: { items: Cohorte[] }) {
       {error && <p className="form-error">{error}</p>}
 
       <p className="admin-ayuda">
-        Una promoción es un grupo que empieza en una fecha. Mientras esté en{' '}
-        <strong>borrador</strong> nadie la ve; al pasarla a{' '}
-        <strong>inscripciones abiertas</strong> aparece en la pantalla de inscripción con los datos
-        para consignar que escribas aquí.
+        Una promoción es un grupo que empieza en una fecha. Las cuatro escuelas se pueden elegir
+        siempre, así que el estado no abre ni cierra la puerta: decide{' '}
+        <strong>a cuál de las promociones de esa escuela entra</strong> la gente que se inscriba
+        hoy. Manda la que esté en <strong>inscripciones abiertas</strong>; si no hay, la que esté{' '}
+        <strong>en curso</strong>; y si tampoco, el borrador más reciente. Lo que sí hace falta
+        son los datos para consignar que escribas aquí: sin ellos el alumno no sabe a dónde pagar.
       </p>
 
       {items.map((cohorte) => {

@@ -58,9 +58,25 @@ export function storageConfigError(): string | null {
   return null
 }
 
+/** El `ilhwdtyf...` de https://ilhwdtyf....supabase.co, para poder nombrarlo. */
+function refDelProyecto(): string | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+  const encontrado = /^https:\/\/([a-z0-9]+)\.supabase\.(co|com)/i.exec(url)
+  return encontrado ? encontrado[1] : null
+}
+
 /** Traduce el fallo de Supabase a algo accionable en vez de un genérico. */
 export function describeStorageError(message: string | undefined): string {
   const text = message ?? ''
+
+  // Los dos que salen cuando la clave no es de este proyecto. Storage dice
+  // "Invalid Compact JWS" porque intenta leerla como un JWT y no lo es; el
+  // resto de servicios dicen "Invalid API key". Pasa al cambiar de proyecto
+  // y dejar pegada la clave del anterior, y el mensaje crudo no lo sugiere.
+  if (/invalid compact jws|invalid api key/i.test(text)) {
+    const ref = refDelProyecto()
+    return `Supabase no reconoce esa clave${ref ? ` en el proyecto ${ref}` : ''}. Suele ser la de otro proyecto o estar cortada al copiarla: cópiala entera de Project Settings → API Keys → "Secret keys"${ref ? ` del proyecto ${ref}` : ''} y pégala en SUPABASE_SERVICE_ROLE_KEY.`
+  }
 
   if (/bucket not found/i.test(text)) {
     return 'El bucket "media" no existe todavía. Ejecuta db/supabase/storage.sql en el SQL Editor de Supabase (no en el de Neon).'

@@ -448,6 +448,8 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
 .admin-pestanas button:hover:not(.active) { color: var(--ink); }
 .pestana-aviso { background: #c2543f; color: #fff; border-radius: 100px; font-size: 10px; font-weight: 700; padding: 1px 7px; }
 .admin-ayuda { background: var(--cream); border-left: 3px solid var(--gold); font-size: 12px; line-height: 1.7; color: #514e49; padding: 14px 16px; margin: 0 0 22px; max-width: 780px; }
+.admin-alerta { background: #fbf3e2; border-left: 3px solid #d8b961; font-size: 12.5px; line-height: 1.7; color: #6b5420; padding: 14px 16px; margin: 0 0 18px; max-width: 780px; }
+.admin-alerta strong { color: #4a3a13; }
 .admin-vacio { color: var(--muted); font-size: 13px; border: 1px dashed var(--line); padding: 32px; text-align: center; margin: 0; }
 
 .escuela-panel :is(textarea, select, input) { border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 13px; outline: 0; width: 100%; }
@@ -687,7 +689,14 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
 .forma-form input:not([type='checkbox']) { background: #0f0f0f; border: 1px solid var(--borde); color: var(--crema); padding: 13px; font: inherit; font-size: 14px; outline: 0; text-transform: none; letter-spacing: normal; }
 .forma-form input:focus { border-color: var(--agua); }
 .forma-form input:disabled { opacity: .5; }
-.forma-campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Un input de texto trae un ancho propio de unos 20 caracteres, y con "1fr"
+   la columna se niega a bajar de ahí: dos columnas pedían 462px dentro de una
+   caja que solo tiene 398px de hueco, así que el segundo campo —apellido,
+   cédula— se salía por el borde derecho. minmax(0, …) y min-width: 0 le dan
+   permiso a la columna para encoger. */
+.forma-campos-par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.forma-campos-par > label { min-width: 0; }
+.forma-campos-par input { width: 100%; min-width: 0; }
 .forma-casilla { flex-direction: row !important; align-items: flex-start; gap: 10px !important; text-transform: none !important; letter-spacing: normal !important; font-size: 11px !important; font-weight: 400 !important; line-height: 1.55; margin: 6px 0 18px !important; color: var(--tenue); }
 .forma-casilla input { accent-color: var(--agua); width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .forma-error { background: #e8622c1f; border-left: 2px solid var(--naranja); color: #f3b79a; font-size: 12px; line-height: 1.55; padding: 11px 13px; margin: 0 0 14px; }
@@ -853,3 +862,41 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
   .forma-modulo-cabeza { padding: 16px 18px; gap: 14px; }
   .forma-clase > a, .forma-clase > span { padding: 13px 18px; }
 }
+
+/* ── Personas registradas (panel de la escuela) ─────────────────────────── */
+.personas-buscar { max-width: 360px; margin-bottom: 18px; }
+.personas-lista { display: flex; flex-direction: column; gap: 10px; }
+
+.persona { border: 1px solid var(--line); padding: 16px 18px; background: #fff; }
+.persona-cabeza { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.persona-cabeza > div:first-child { min-width: 0; flex: 1; }
+.persona-cabeza h3 { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font: 17px Georgia, serif; font-weight: 400; margin: 0; }
+.persona-situacion { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+
+.persona-escuelas { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.persona-escuelas .chip { display: inline-flex; align-items: center; gap: 7px; }
+
+.chip.es-rol { background: #efeae0; border-color: #ddd2bf; color: #7a6338; }
+
+.persona-datos { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.persona-datos > span { display: inline-flex; align-items: center; gap: 6px; }
+.persona-fecha { margin-left: auto; }
+
+@media (max-width: 800px) {
+  .personas-buscar { max-width: none; }
+  .persona-cabeza { flex-direction: column; gap: 10px; }
+  .persona-fecha { margin-left: 0; }
+}
+
+/* ── Abrir un módulo a mano, desde la ficha de la persona ───────────────── */
+.form-aviso { background: #f6efdc; border-left: 2px solid #d8b961; color: #7a6124; font-size: 12px; line-height: 1.55; padding: 11px 13px; margin: 0 0 14px; }
+
+.persona-modulos { list-style: none; display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; padding: 0; }
+.persona-modulos li { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--cream); font-size: 11.5px; padding: 5px 8px 5px 10px; }
+.persona-modulos small { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .09em; }
+.persona-modulos .boton-icono { margin-left: 1px; }
+
+.persona-dar { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 16px; }
+.persona-dar label { display: flex; flex-direction: column; gap: 7px; text-transform: uppercase; letter-spacing: .09em; font-size: 9px; font-weight: 700; color: var(--muted); }
+.persona-dar select, .persona-dar input { font: inherit; font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--ink); background: #fff; border: 1px solid var(--line); padding: 10px 11px; }
+.persona-dar select:focus, .persona-dar input:focus { outline: 0; border-color: var(--gold); }

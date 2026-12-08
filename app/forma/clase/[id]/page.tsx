@@ -93,11 +93,11 @@ export default async function ClasePage({ params }: Props) {
       },
       'sin-acceso': {
         titulo: 'Esta clase es de un módulo que no has pagado',
-        texto: 'Paga el módulo desde tu aula y se te abre, con sus seis clases.',
+        texto: 'La escuela todavía no te ha abierto este módulo.',
       },
       'todavia-no': {
         titulo: 'Esta clase todavía no se abre',
-        texto: `${cuandoSeAbre(veredicto.disponibleEl)}. Las clases salen de a una por semana desde que pagas el módulo.`,
+        texto: `${cuandoSeAbre(veredicto.disponibleEl)}. Las clases salen de a una por semana desde que te abren el módulo.`,
       },
       ok: { titulo: '', texto: '' },
       'no-existe': { titulo: '', texto: '' },

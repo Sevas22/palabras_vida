@@ -69,8 +69,23 @@ export async function POST(request: Request) {
     .createSignedUploadUrl(storagePath)
 
   if (error || !data) {
-    console.error('[comprobante-url] Supabase rechazó la firma:', error?.message)
-    return NextResponse.json({ error: describeStorageError(error?.message) }, { status: 502 })
+    // Al otro lado hay alguien inscribiéndose, no el administrador: "Invalid
+    // Compact JWS" o "revisa SUPABASE_SERVICE_ROLE_KEY" no le dicen nada y le
+    // hacen pensar que hizo algo mal. El detalle, que sí es accionable, va al
+    // registro del servidor, que es donde lo va a leer quien puede arreglarlo.
+    console.error(
+      '[comprobante-url] Supabase rechazó la firma:',
+      error?.message,
+      '—',
+      describeStorageError(error?.message),
+    )
+    return NextResponse.json(
+      {
+        error:
+          'No pudimos guardar tu comprobante. No es culpa tuya: avísale a la escuela y lo revisamos.',
+      },
+      { status: 502 },
+    )
   }
 
   return NextResponse.json({ storagePath: data.path, signedUrl: data.signedUrl })

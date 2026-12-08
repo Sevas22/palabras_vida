@@ -10,7 +10,7 @@ const SECCIONES = [
   { href: '/admin/eventos', label: 'Eventos', icon: CalendarDays },
   { href: '/admin/recursos', label: 'Recursos', icon: FileText },
   { href: '/admin/escuela', label: 'Escuela FORMA', icon: GraduationCap },
-  { href: '/admin/catalogo', label: 'Catálogo', icon: BookOpen },
+  { href: '/admin/catalogo', label: 'Cursos', icon: BookOpen },
 ]
 
 export default function AdminSidebar() {

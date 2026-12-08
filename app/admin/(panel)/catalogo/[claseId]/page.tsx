@@ -23,7 +23,7 @@ export default async function ClaseAdminPage({ params }: Props) {
       <AdminHeader title={datos.clase.titulo} />
       <div className="admin-content">
         <Link className="admin-volver" href="/admin/catalogo">
-          <ChevronLeft size={15} /> Volver al catálogo
+          <ChevronLeft size={15} /> Volver a los cursos
         </Link>
 
         <p className="clase-ruta" style={{ '--escuela': datos.escuelaColor } as React.CSSProperties}>

@@ -129,7 +129,7 @@ export async function puedeVerClase(usuarioId: string, claseId: string): Promise
 export async function otorgarModulo(
   usuarioId: string,
   moduloId: string,
-  opciones: { via?: string; pagoId?: string | null; otorgadoPor?: string | null; nota?: string } = {},
+  opciones: { via?: string; pagoId?: string | null; otorgadoPor?: string | null; nota?: string | null } = {},
 ) {
   const { via = 'pago', pagoId = null, otorgadoPor = null, nota = null } = opciones
 

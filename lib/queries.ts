@@ -320,25 +320,47 @@ export async function getEscuelaPorSlug(slug: string): Promise<Escuela | null> {
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
- * Cohortes a las que alguien puede apuntarse ahora mismo.
+ * Una promoción por escuela: a estas se apunta la gente.
+ *
+ * Las cuatro escuelas se pueden elegir siempre. Antes hacía falta pasar su
+ * promoción a 'inscripciones' para que apareciera, y quien no lo supiera veía
+ * una escuela vacía sin entender por qué: el alumno quedaba fuera por un
+ * descuido del administrador, no por una decisión. Ahora el estado solo
+ * decide **cuál** de las promociones de la escuela recibe a los nuevos.
+ *
+ * El orden del `case` es esa preferencia: la que está recibiendo gente, si no
+ * la que ya arrancó, si no el borrador; y entre varias iguales, la más nueva.
+ * Una promoción cerrada solo sale si la escuela no tiene ninguna otra.
  *
  * El conteo de inscritos va en una subconsulta para poder descartar las que
  * ya llenaron el cupo sin traerse todas las filas de inscripciones.
  */
-export async function getCohortesAbiertas(): Promise<Cohorte[]> {
+export async function getCohortesParaInscribirse(): Promise<Cohorte[]> {
   try {
     const rows = await db()`
-      select
-        c.*,
-        e.nombre as escuela_nombre,
-        e.slug   as escuela_slug,
-        e.color  as escuela_color,
-        (select count(*) from inscripciones i
-          where i.cohorte_id = c.id and i.estado = 'aprobada') as inscritos
-      from cohortes c
-      join escuelas e on e.id = c.escuela_id
-      where c.estado = 'inscripciones' and e.activa
-      order by e.orden, c.fecha_inicio nulls last
+      select elegidas.* from (
+        select distinct on (e.id)
+          c.*,
+          e.nombre as escuela_nombre,
+          e.slug   as escuela_slug,
+          e.color  as escuela_color,
+          e.orden  as escuela_orden,
+          (select count(*) from inscripciones i
+            where i.cohorte_id = c.id and i.estado = 'aprobada') as inscritos
+        from cohortes c
+        join escuelas e on e.id = c.escuela_id
+        where e.activa
+        order by
+          e.id,
+          case c.estado
+            when 'inscripciones' then 0
+            when 'en_curso'      then 1
+            when 'borrador'      then 2
+            else 3
+          end,
+          c.created_at desc
+      ) elegidas
+      order by elegidas.escuela_orden, elegidas.fecha_inicio nulls last
     `
     return rows.map(toCohorte)
   } catch (error) {
@@ -830,6 +852,186 @@ export async function getPagosDeModulos(): Promise<PagoDeModulo[]> {
     }))
   } catch (error) {
     console.error('[queries] no se pudieron leer los pagos:', (error as Error).message)
+    return []
+  }
+}
+
+/* ─────────────────────────── PERSONAS DE FORMA ─────────────────────────── */
+
+export type EscuelaDePersona = {
+  nombre: string
+  color: string
+  estado: EstadoInscripcion
+}
+
+export type Persona = {
+  id: string
+  nombre: string
+  email: string
+  telefono: string | null
+  documento: string | null
+  rol: string
+  activo: boolean
+  creada_en: string
+  ultimo_acceso: string | null
+  escuelas: EscuelaDePersona[]
+  modulos: ModuloDePersona[]
+}
+
+/** Un módulo que la persona ya tiene abierto, y por qué vía lo consiguió. */
+export type ModuloDePersona = {
+  modulo_id: string
+  numero: number
+  nombre: string
+  escuela_nombre: string
+  escuela_color: string
+  /** 'regalo' es el único que el panel puede retirar; el resto depende del pago. */
+  via: string
+}
+
+/** Para el selector de "abrir un módulo a mano": el catálogo entero, plano. */
+export type ModuloElegible = {
+  id: string
+  numero: number
+  nombre: string
+  publicado: boolean
+  escuela_id: string
+  escuela_nombre: string
+}
+
+function aIso(valor: unknown): string | null {
+  if (valor == null) return null
+  return valor instanceof Date ? valor.toISOString() : String(valor)
+}
+
+/**
+ * Todas las personas registradas, con lo justo para saber en qué punto está
+ * cada una: si solo creó la cuenta, si ya pidió entrar a una escuela, o si ya
+ * tiene módulos abiertos.
+ *
+ * Son tres consultas en paralelo cruzadas en memoria. Un solo SQL con dos
+ * subconsultas agregadas daría lo mismo, pero así cada una se lee sola y el
+ * número de personas cabe de sobra en una página.
+ *
+ * Nunca se selecciona password_hash: no hace falta para pintar la lista y lo
+ * que no sale de la base no se puede filtrar por accidente en el HTML.
+ */
+export async function getPersonas(): Promise<{ items: Persona[]; error?: string }> {
+  try {
+    const sql = db()
+
+    const [personas, inscripciones, accesos] = await Promise.all([
+      sql`
+        select id, nombre, apellido, email, telefono, documento,
+               rol, activo, created_at, ultimo_acceso
+        from usuarios
+        order by created_at desc
+        limit 500
+      `,
+      sql`
+        select i.usuario_id, i.estado,
+               e.nombre as escuela_nombre,
+               e.color  as escuela_color
+        from inscripciones i
+        join cohortes c on c.id = i.cohorte_id
+        join escuelas e on e.id = c.escuela_id
+        order by i.created_at
+      `,
+      sql`
+        select a.usuario_id, a.via,
+               m.id     as modulo_id,
+               m.numero as modulo_numero,
+               m.nombre as modulo_nombre,
+               e.nombre as escuela_nombre,
+               e.color  as escuela_color
+        from accesos a
+        join modulos m on m.id = a.modulo_id
+        join escuelas e on e.id = m.escuela_id
+        where a.modulo_id is not null
+        order by e.orden, m.numero
+      `,
+    ])
+
+    const porPersona = new Map<string, EscuelaDePersona[]>()
+    for (const fila of inscripciones) {
+      const id = fila.usuario_id as string
+      porPersona.set(id, [
+        ...(porPersona.get(id) ?? []),
+        {
+          nombre: fila.escuela_nombre as string,
+          color: fila.escuela_color as string,
+          estado: fila.estado as EstadoInscripcion,
+        },
+      ])
+    }
+
+    const modulosPor = new Map<string, ModuloDePersona[]>()
+    for (const fila of accesos) {
+      const id = fila.usuario_id as string
+      modulosPor.set(id, [
+        ...(modulosPor.get(id) ?? []),
+        {
+          modulo_id: fila.modulo_id as string,
+          numero: Number(fila.modulo_numero),
+          nombre: fila.modulo_nombre as string,
+          escuela_nombre: fila.escuela_nombre as string,
+          escuela_color: fila.escuela_color as string,
+          via: fila.via as string,
+        },
+      ])
+    }
+
+    return {
+      items: personas.map((fila) => {
+        const id = fila.id as string
+
+        return {
+          id,
+          nombre: `${fila.nombre as string} ${(fila.apellido as string) ?? ''}`.trim(),
+          email: fila.email as string,
+          telefono: (fila.telefono as string | null) ?? null,
+          documento: (fila.documento as string | null) ?? null,
+          rol: fila.rol as string,
+          activo: Boolean(fila.activo),
+          creada_en: aIso(fila.created_at)!,
+          ultimo_acceso: aIso(fila.ultimo_acceso),
+          escuelas: porPersona.get(id) ?? [],
+          modulos: modulosPor.get(id) ?? [],
+        }
+      }),
+    }
+  } catch (error) {
+    console.error('[queries] no se pudieron leer las personas:', (error as Error).message)
+    return { items: [], error: (error as Error).message }
+  }
+}
+
+/**
+ * El catálogo entero en una lista plana, para el selector de "abrir un módulo
+ * a mano". Son 40 filas de tres columnas: no hay nada que paginar.
+ */
+export async function getModulosElegibles(): Promise<ModuloElegible[]> {
+  try {
+    const filas = await db()`
+      select m.id, m.numero, m.nombre, m.publicado,
+             e.id     as escuela_id,
+             e.nombre as escuela_nombre
+      from modulos m
+      join escuelas e on e.id = m.escuela_id
+      where e.activa
+      order by e.orden, m.numero
+    `
+
+    return filas.map((fila) => ({
+      id: fila.id as string,
+      numero: Number(fila.numero),
+      nombre: fila.nombre as string,
+      publicado: Boolean(fila.publicado),
+      escuela_id: fila.escuela_id as string,
+      escuela_nombre: fila.escuela_nombre as string,
+    }))
+  } catch (error) {
+    console.error('[queries] no se pudo leer el catálogo:', (error as Error).message)
     return []
   }
 }

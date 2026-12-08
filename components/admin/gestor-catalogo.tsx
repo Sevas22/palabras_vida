@@ -106,9 +106,10 @@ export default function GestorCatalogo({ modulos }: Props) {
       </div>
 
       <p className="admin-ayuda">
-        Diez módulos de seis clases. Un módulo <strong>publicado</strong> se puede comprar; una
-        clase <strong>publicada</strong> la ve quien pagó su módulo, cuando le llegue su semana.
-        Mientras algo esté sin publicar, el alumno no sabe ni que existe.
+        Diez módulos de seis clases. Publicar no se lo da a nadie: solo deja que el módulo pueda
+        abrirse. Una clase <strong>publicada</strong> la ve quien tenga ese módulo abierto, cuando
+        le llegue su semana. Mientras algo esté sin publicar, el alumno no sabe ni que existe:
+        puedes abrírselo igual, pero no le aparecerá hasta que lo publiques.
       </p>
 
       {error && <p className="form-error">{error}</p>}
