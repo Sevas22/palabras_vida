@@ -26,6 +26,8 @@ export function caDeSupabase(raiz) {
 
 /** Supabase firma con su propia CA; cualquier otro Postgres usa las de Node. */
 export function sslPara(hostname, raiz) {
+  // Una base de desarrollo en este mismo equipo no lleva TLS.
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname)) return false
   const esSupabase = /\.supabase\.(com|co)$/i.test(hostname)
   return esSupabase
     ? { rejectUnauthorized: true, ca: caDeSupabase(raiz) }

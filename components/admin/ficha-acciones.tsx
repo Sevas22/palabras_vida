@@ -1,0 +1,263 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Banknote, Check, ExternalLink, LockOpen, X } from 'lucide-react'
+import type { EstadoInscripcion } from '@/lib/inscripciones'
+import type { Modulo } from '@/lib/catalogo'
+import { ETIQUETA_MODULO } from '@/lib/progreso'
+
+/** Una llamada al panel con su estado de ocupado y su error, sin repetirlo en cada botón. */
+function useAccion() {
+  const router = useRouter()
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  const correr = async (url: string, method: string, body: unknown) => {
+    setOcupado(true)
+    setError(null)
+    setAviso(null)
+    try {
+      const respuesta = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const datos = await respuesta.json().catch(() => ({}))
+      if (!respuesta.ok) {
+        setError(datos.error ?? 'No se pudo guardar el cambio.')
+        return false
+      }
+      if (datos.aviso) setAviso(datos.aviso)
+      router.refresh()
+      return true
+    } catch {
+      setError('No hay conexión con el servidor.')
+      return false
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return { ocupado, error, aviso, correr }
+}
+
+/** Pedir el motivo de un rechazo: es lo que lee la persona en su aula. */
+function Rechazo({
+  ocupado,
+  onConfirmar,
+  onCancelar,
+  ejemplo,
+}: {
+  ocupado: boolean
+  onConfirmar: (motivo: string) => void
+  onCancelar: () => void
+  ejemplo: string
+}) {
+  const [motivo, setMotivo] = useState('')
+  return (
+    <div className="ficha-rechazo">
+      <textarea
+        rows={2}
+        autoFocus
+        value={motivo}
+        disabled={ocupado}
+        placeholder={ejemplo}
+        onChange={(e) => setMotivo(e.target.value)}
+      />
+      <div className="ficha-botones">
+        <button className="boton-peligro" disabled={ocupado || !motivo.trim()} onClick={() => onConfirmar(motivo)}>
+          {ocupado ? 'Guardando...' : 'Confirmar rechazo'}
+        </button>
+        <button className="boton-suave" disabled={ocupado} onClick={onCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+
+export function DecisionMatricula({
+  inscripcionId,
+  estado,
+  pagoId,
+}: {
+  inscripcionId: string
+  estado: EstadoInscripcion
+  pagoId: string | null
+}) {
+  const { ocupado, error, correr } = useAccion()
+  const [rechazando, setRechazando] = useState(false)
+
+  const decidir = (nuevo: EstadoInscripcion, motivo?: string) =>
+    correr(`/api/admin/inscripcion/${inscripcionId}`, 'PATCH', { estado: nuevo, motivo }).then(
+      (ok) => ok && setRechazando(false),
+    )
+
+  return (
+    <div className="ficha-decision">
+      {pagoId && (
+        <a className="preview-button" href={`/api/admin/comprobante/${pagoId}`} target="_blank" rel="noreferrer">
+          Ver comprobante <ExternalLink size={14} />
+        </a>
+      )}
+
+      {rechazando ? (
+        <Rechazo
+          ocupado={ocupado}
+          ejemplo="La foto no se lee. Envíala de nuevo donde se vean la fecha y el valor."
+          onConfirmar={(motivo) => decidir('rechazada', motivo)}
+          onCancelar={() => setRechazando(false)}
+        />
+      ) : (
+        <div className="ficha-botones">
+          {estado !== 'aprobada' && (
+            <button className="boton-primario" disabled={ocupado} onClick={() => decidir('aprobada')}>
+              <Check size={15} /> {ocupado ? 'Guardando...' : 'Aprobar y abrir el aula'}
+            </button>
+          )}
+          {estado !== 'rechazada' && (
+            <button className="boton-suave" disabled={ocupado} onClick={() => setRechazando(true)}>
+              <X size={15} /> {estado === 'aprobada' ? 'Revocar' : 'Rechazar'}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+
+export function ModuloDeFicha({ usuarioId, modulo }: { usuarioId: string; modulo: Modulo }) {
+  const { ocupado, error, aviso, correr } = useAccion()
+  const [modo, setModo] = useState<'nada' | 'rechazo' | 'manual'>('nada')
+  const [metodo, setMetodo] = useState('Efectivo')
+  const [monto, setMonto] = useState(String(modulo.precio_cop))
+
+  const estado = modulo.estado ?? 'bloqueado'
+  const pago = modulo.ultimoPago
+  const total = modulo.totalClases ?? 0
+  const hechas = modulo.completadas ?? 0
+
+  const decidirPago = (nuevo: 'aprobado' | 'rechazado', nota?: string) =>
+    correr(`/api/admin/pago/${pago!.id}`, 'PATCH', { estado: nuevo, nota }).then((ok) => ok && setModo('nada'))
+
+  return (
+    <li className={`ficha-modulo es-${estado}`}>
+      <div className="ficha-modulo-fila">
+        <span className="ficha-modulo-num">{modulo.numero}</span>
+        <div className="ficha-modulo-titulo">
+          <strong>{modulo.nombre}</strong>
+          <small>
+            {modulo.publicado ? 'Publicado' : 'Sin publicar'}
+            {modulo.accesoDesde &&
+              ` · abierto el ${new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(new Date(modulo.accesoDesde))}`}
+          </small>
+        </div>
+        <div className="ficha-modulo-avance">
+          <span>
+            {hechas}/{total} clases
+          </span>
+          <span className="ficha-avance-barra">
+            <span style={{ width: `${total ? Math.round((hechas / total) * 100) : 0}%` }} />
+          </span>
+        </div>
+        <span className={`ficha-estado es-${estado}`}>{ETIQUETA_MODULO[estado]}</span>
+      </div>
+
+      {/* Lo que el administrador puede hacer depende de en qué punto va. */}
+      <div className="ficha-modulo-acciones">
+        {estado === 'pago_en_revision' && pago && modo !== 'rechazo' && (
+          <>
+            <a className="preview-button" href={`/api/admin/comprobante/${pago.id}`} target="_blank" rel="noreferrer">
+              Ver comprobante <ExternalLink size={14} />
+            </a>
+            <button className="boton-primario" disabled={ocupado} onClick={() => decidirPago('aprobado')}>
+              <Check size={15} /> {ocupado ? 'Guardando...' : `Aprobar y abrir módulo ${modulo.numero + 1}`}
+            </button>
+            <button className="boton-suave" disabled={ocupado} onClick={() => setModo('rechazo')}>
+              <X size={15} /> Rechazar
+            </button>
+          </>
+        )}
+
+        {modo === 'rechazo' && (
+          <Rechazo
+            ocupado={ocupado}
+            ejemplo="El valor no coincide con el del módulo."
+            onConfirmar={(nota) => decidirPago('rechazado', nota)}
+            onCancelar={() => setModo('nada')}
+          />
+        )}
+
+        {(estado === 'por_pagar' || estado === 'pago_rechazado' || estado === 'en_curso') &&
+          modo === 'nada' && (
+            <button className="boton-suave" disabled={ocupado} onClick={() => setModo('manual')}>
+              <Banknote size={15} /> Registrar pago recibido
+            </button>
+          )}
+
+        {modo === 'manual' && (
+          <div className="ficha-manual">
+            <label>
+              Cómo pagó
+              <select value={metodo} onChange={(e) => setMetodo(e.target.value)} disabled={ocupado}>
+                <option>Efectivo</option>
+                <option>Transferencia</option>
+                <option>Nequi</option>
+                <option>Beca</option>
+              </select>
+            </label>
+            <label>
+              Valor
+              <input
+                inputMode="numeric"
+                value={monto}
+                disabled={ocupado}
+                onChange={(e) => setMonto(e.target.value.replace(/[^\d]/g, ''))}
+              />
+            </label>
+            <div className="ficha-botones">
+              <button
+                className="boton-primario"
+                disabled={ocupado}
+                onClick={() =>
+                  correr('/api/admin/pago-manual', 'POST', {
+                    usuarioId,
+                    moduloId: modulo.id,
+                    metodo,
+                    montoCop: monto ? Number(monto) : 0,
+                  }).then((ok) => ok && setModo('nada'))
+                }
+              >
+                <Check size={15} /> {ocupado ? 'Guardando...' : 'Marcar como pagado'}
+              </button>
+              <button className="boton-suave" disabled={ocupado} onClick={() => setModo('nada')}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+
+        {estado === 'bloqueado' && (
+          <button
+            className="boton-suave"
+            disabled={ocupado}
+            onClick={() => correr('/api/admin/acceso', 'POST', { usuarioId, moduloId: modulo.id })}
+          >
+            <LockOpen size={15} /> {ocupado ? 'Abriendo...' : 'Abrir este módulo a mano'}
+          </button>
+        )}
+      </div>
+
+      {estado === 'pago_rechazado' && pago?.nota && <p className="ficha-motivo">Último rechazo: {pago.nota}</p>}
+      {aviso && <p className="admin-alerta">{aviso}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </li>
+  )
+}

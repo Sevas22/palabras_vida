@@ -57,17 +57,28 @@ export async function POST(request: Request) {
     // que la persona ya tenía el cupo dejaría un uso quemado a cambio de
     // nada, y son códigos que el administrador reparte de a uno.
     const codigos = await sql`
-      select c.id, c.cohorte_id, co.escuela_id
+      select c.id, c.cohorte_id, c.descuento_pct, co.escuela_id
       from codigos_acceso c
       join cohortes co on co.id = c.cohorte_id
       where upper(c.codigo) = ${limpio}
         and c.usos < c.usos_maximos
         and (c.expira_en is null or c.expira_en > now())
-        and co.estado in ('inscripciones', 'en_curso')
+        and co.estado <> 'cerrada'
       limit 1
     `
 
     if (codigos.length === 0) return noSirve
+
+    // Un cupón con descuento parcial no deja entrar gratis: se usa al subir
+    // el comprobante de la matrícula, que ya sale con el descuento aplicado.
+    if (Number(codigos[0].descuento_pct) < 100) {
+      return NextResponse.json(
+        {
+          error: `Ese cupón te da ${codigos[0].descuento_pct}% de descuento en la matrícula. Úsalo al subir tu comprobante.`,
+        },
+        { status: 409 },
+      )
+    }
 
     const cohorteId = codigos[0].cohorte_id as string
 
@@ -96,12 +107,14 @@ export async function POST(request: Request) {
           and usos < usos_maximos
         returning cohorte_id
       )
-      insert into inscripciones (usuario_id, cohorte_id, estado, via, revisada_en)
-      select ${usuario.id}::uuid, consumido.cohorte_id, 'aprobada', 'codigo', now()
+      insert into inscripciones (usuario_id, cohorte_id, estado, via, revisada_en, codigo_id, descuento_pct)
+      select ${usuario.id}::uuid, consumido.cohorte_id, 'aprobada', 'codigo', now(), ${codigos[0].id}::uuid, 100
       from consumido
       on conflict (usuario_id, cohorte_id) do update
         set estado = 'aprobada',
             via = 'codigo',
+            codigo_id = excluded.codigo_id,
+            descuento_pct = 100,
             motivo_rechazo = null,
             revisada_en = now(),
             updated_at = now()

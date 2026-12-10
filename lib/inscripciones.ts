@@ -69,6 +69,8 @@ export type InscripcionRow = {
   motivo_rechazo: string | null
   nota_admin: string | null
   revisada_en: string | null
+  /** El descuento del cupón con que se inscribió, si usó uno. */
+  descuento_pct: number | null
   created_at: string
   updated_at: string
 }
@@ -83,6 +85,8 @@ export type Inscripcion = InscripcionRow & {
   usuario_email?: string
   usuario_telefono?: string | null
   usuario_documento?: string | null
+  /** El texto del cupón, para mostrarlo en el panel. */
+  cupon?: string | null
   pagos?: Pago[]
 }
 
@@ -94,6 +98,8 @@ export type CodigoAccesoRow = {
   usos: number
   expira_en: string | null
   nota: string | null
+  /** 100 = entra gratis; menos de 100 = descuento sobre la matrícula. */
+  descuento_pct: number
   created_at: string
 }
 
@@ -157,6 +163,8 @@ export function toInscripcion(row: Record<string, unknown>): Inscripcion {
   return {
     ...base,
     revisada_en: toIso(row.revisada_en),
+    descuento_pct: row.descuento_pct == null ? null : Number(row.descuento_pct),
+    cupon: (row.cupon as string | null) ?? null,
     created_at: toIso(row.created_at)!,
     updated_at: toIso(row.updated_at)!,
     cohorte_nombre: row.cohorte_nombre as string | undefined,
@@ -180,6 +188,7 @@ export function toCodigoAcceso(row: Record<string, unknown>): CodigoAcceso {
     ...base,
     usos,
     usos_maximos: maximos,
+    descuento_pct: Number(row.descuento_pct ?? 100),
     expira_en: expira,
     created_at: toIso(row.created_at)!,
     cohorte_nombre: row.cohorte_nombre as string | undefined,
@@ -187,6 +196,16 @@ export function toCodigoAcceso(row: Record<string, unknown>): CodigoAcceso {
     escuela_color: row.escuela_color as string | undefined,
     vigente: usos < maximos && (expira == null || new Date(expira) > new Date()),
   }
+}
+
+/**
+ * Lo que cuesta la matrícula con un cupón. Se redondea a pesos enteros: nadie
+ * consigna $ 24.000,5.
+ */
+export function conDescuento(precio: number | null | undefined, pct: number | null | undefined) {
+  if (precio == null) return null
+  if (!pct) return precio
+  return Math.max(0, Math.round((precio * (100 - pct)) / 100))
 }
 
 /** 350000 → "$ 350.000" */

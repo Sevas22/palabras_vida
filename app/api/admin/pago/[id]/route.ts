@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { guardiaAdmin } from '@/lib/guardia'
-import { otorgarModulo } from '@/lib/acceso'
+import { abrirSiguienteModulo } from '@/lib/acceso'
 import { UUID } from '@/lib/admin-storage'
 
 type Context = { params: Promise<{ id: string }> }
@@ -10,14 +10,15 @@ const ESTADOS = ['aprobado', 'rechazado', 'pendiente'] as const
 type EstadoPago = (typeof ESTADOS)[number]
 
 /**
- * Aprobar o rechazar el pago de un módulo suelto.
+ * Aprobar o rechazar el pago de un módulo.
  *
- * Distinto de aprobar la inscripción: aquella decide si la persona es alumna
- * de la escuela, esto decide si se le abre un módulo concreto. Alguien
- * inscrito desde hace meses puede traer el pago del módulo 7 y no hay nada
- * que revisar sobre su matrícula.
+ * Los módulos se pagan al TERMINARLOS. Así que aprobar el pago del módulo N
+ * no abre el N —ya lo estudió— sino el N+1. Rechazarlo retira lo que ese
+ * pago hubiera abierto, y la persona vuelve a ver el botón de enviar su
+ * comprobante con el motivo del rechazo.
  *
- * Aprobar abre el módulo; rechazar retira lo que ese pago hubiera abierto.
+ * La matrícula no pasa por aquí: se decide junto con su inscripción en
+ * /api/admin/inscripcion/[id].
  */
 export async function PATCH(request: Request, { params }: Context) {
   const { permitido, usuario } = await guardiaAdmin()
@@ -61,7 +62,9 @@ export async function PATCH(request: Request, { params }: Context) {
           revisado_en = now(),
           updated_at = now()
       from inscripciones i
-      where i.id = p.inscripcion_id and p.id = ${id}::uuid
+      where i.id = p.inscripcion_id
+        and p.id = ${id}::uuid
+        and p.tipo = 'modulo'
       returning p.id, p.modulo_id, i.usuario_id
     `
 
@@ -70,10 +73,10 @@ export async function PATCH(request: Request, { params }: Context) {
     }
 
     const pago = filas[0]
+    let abierto: number | null = null
 
     if (estado === 'aprobado' && pago.modulo_id) {
-      await otorgarModulo(pago.usuario_id as string, pago.modulo_id as string, {
-        via: 'pago',
+      abierto = await abrirSiguienteModulo(pago.usuario_id as string, pago.modulo_id as string, {
         pagoId: pago.id as string,
         otorgadoPor: usuario?.id ?? null,
       })
@@ -83,7 +86,7 @@ export async function PATCH(request: Request, { params }: Context) {
       await sql`delete from accesos where via = 'pago' and pago_id = ${id}::uuid`
     }
 
-    return NextResponse.json({ ok: true, estado })
+    return NextResponse.json({ ok: true, estado, moduloAbierto: abierto })
   } catch (error) {
     console.error('[admin/pago] falló:', (error as Error).message)
     return NextResponse.json({ error: 'No se pudo guardar el cambio.' }, { status: 502 })

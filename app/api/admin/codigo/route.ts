@@ -34,13 +34,26 @@ function esDuplicado(error: unknown) {
   return code === '23505' || /duplicate key|unique constraint/i.test(message ?? '')
 }
 
-/** Crear un código para que alguien entre sin subir comprobante. */
+/**
+ * Crear un cupón.
+ *
+ * Lleva un porcentaje de descuento sobre la matrícula (100 = entra gratis) y
+ * un número de usos: se comparte con cuantos se quiera y se cierra solo al
+ * gastarse. El texto se puede elegir (NAVIDAD20) o dejar que se genere.
+ */
 export async function POST(request: Request) {
   if (!(await guardiaAdmin()).permitido) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
   }
 
-  let body: { cohorteId?: string; usosMaximos?: number; dias?: number; nota?: string }
+  let body: {
+    cohorteId?: string
+    usosMaximos?: number
+    dias?: number
+    nota?: string
+    descuentoPct?: number
+    codigo?: string
+  }
   try {
     body = await request.json()
   } catch {
@@ -53,8 +66,23 @@ export async function POST(request: Request) {
   }
 
   const usos = Number.isInteger(body.usosMaximos) ? body.usosMaximos! : 1
-  if (usos < 1 || usos > 500) {
-    return NextResponse.json({ error: 'Los usos van de 1 a 500.' }, { status: 400 })
+  if (usos < 1 || usos > 1000) {
+    return NextResponse.json({ error: 'Los usos van de 1 a 1000.' }, { status: 400 })
+  }
+
+  const descuento = Number.isInteger(body.descuentoPct) ? body.descuentoPct! : 100
+  if (descuento < 1 || descuento > 100) {
+    return NextResponse.json({ error: 'El descuento va de 1 % a 100 %.' }, { status: 400 })
+  }
+
+  // Un texto elegido a mano: letras, números y guiones, para que se pueda
+  // dictar y escribir en el celular sin equivocarse.
+  const elegido = body.codigo?.trim().toUpperCase() || ''
+  if (elegido && !/^[A-Z0-9-]{4,24}$/.test(elegido)) {
+    return NextResponse.json(
+      { error: 'El código lleva de 4 a 24 letras, números o guiones, sin espacios.' },
+      { status: 400 },
+    )
   }
 
   const dias = Number.isInteger(body.dias) ? body.dias! : 30
@@ -64,25 +92,31 @@ export async function POST(request: Request) {
 
   // Tres intentos por si el azar repite un código ya existente. Con 31^8
   // combinaciones no debería pasar nunca, pero el unique de la tabla manda.
-  for (let intento = 0; intento < 3; intento++) {
-    const codigo = generarCodigo()
+  for (let intento = 0; intento < (elegido ? 1 : 3); intento++) {
+    const codigo = elegido || generarCodigo()
 
     try {
       const filas = await db()`
-        insert into codigos_acceso (codigo, cohorte_id, usos_maximos, expira_en, nota)
+        insert into codigos_acceso (codigo, cohorte_id, usos_maximos, expira_en, nota, descuento_pct)
         values (
           ${codigo},
           ${cohorteId}::uuid,
           ${usos}::smallint,
           now() + ${`${dias} days`}::interval,
-          ${body.nota?.trim() || null}
+          ${body.nota?.trim() || null},
+          ${descuento}::smallint
         )
         returning id, codigo, usos_maximos, expira_en
       `
 
       return NextResponse.json({ ok: true, codigo: filas[0] }, { status: 201 })
     } catch (error) {
-      if (esDuplicado(error)) continue
+      if (esDuplicado(error)) {
+        if (elegido) {
+          return NextResponse.json({ error: `Ya existe un cupón ${elegido}. Elige otro texto.` }, { status: 409 })
+        }
+        continue
+      }
 
       // Una cohorte que no existe choca contra la clave ajena, no contra el
       // unique: merece su propio mensaje.

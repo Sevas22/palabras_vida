@@ -14,18 +14,18 @@ const PASOS = [
   },
   {
     icono: Receipt,
-    titulo: 'Envías el comprobante',
-    texto: 'Subes la foto del pago desde el celular. No hace falta ir a ninguna parte.',
+    titulo: 'Pagas la matrícula',
+    texto: 'Subes la foto del comprobante desde el celular. No hace falta ir a ninguna parte.',
   },
   {
     icono: ClipboardCheck,
     titulo: 'Te aprobamos',
-    texto: 'Revisamos el pago y te avisamos por correo cuando quede listo.',
+    texto: 'Comprobamos tu matrícula y se abre tu aula con el primer módulo.',
   },
   {
     icono: GraduationCap,
-    titulo: 'Estudias a tu ritmo',
-    texto: 'Cada semana se abre un módulo nuevo con sus videos y materiales.',
+    titulo: 'Estudias y pagas al terminar',
+    texto: 'Cada semana se abre una clase. Al terminar un módulo lo pagas y se abre el siguiente.',
   },
 ]
 

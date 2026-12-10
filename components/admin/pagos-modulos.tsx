@@ -56,8 +56,8 @@ export default function PagosModulos({ items }: { items: PagoDeModulo[] }) {
         Pagos de módulos <span className="pestana-aviso">{items.length}</span>
       </h2>
       <p className="admin-ayuda">
-        Alumnos que ya están dentro y pagaron otro módulo. Al aprobar se les abre, y la primera
-        clase les sale ese mismo día.
+        Alumnos que terminaron un módulo y enviaron su pago. Mientras lo revisas ven «Estamos
+        comprobando tu pago»; al aprobarlo se les abre el módulo siguiente.
       </p>
 
       {error && <p className="form-error">{error}</p>}
@@ -74,7 +74,9 @@ export default function PagosModulos({ items }: { items: PagoDeModulo[] }) {
             >
               <div className="solicitud-cabeza">
                 <div>
-                  <h3>{pago.usuario_nombre}</h3>
+                  <h3>
+                    <a href={`/admin/estudiantes/${pago.usuario_id}`}>{pago.usuario_nombre}</a>
+                  </h3>
                   <p className="solicitud-escuela">
                     <span className="solicitud-punto" />
                     {pago.escuela_nombre} · Módulo {pago.modulo_numero}
@@ -144,7 +146,7 @@ export default function PagosModulos({ items }: { items: PagoDeModulo[] }) {
                     disabled={trabajando}
                     onClick={() => decidir(pago.id, 'aprobado')}
                   >
-                    <Check size={15} /> {trabajando ? 'Abriendo...' : 'Aprobar y abrir el módulo'}
+                    <Check size={15} /> {trabajando ? 'Abriendo...' : 'Aprobar y abrir el siguiente'}
                   </button>
                   <button
                     className="boton-suave"

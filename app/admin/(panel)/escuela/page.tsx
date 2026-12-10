@@ -1,45 +1,57 @@
+import Link from 'next/link'
 import {
   getAdminCohortes,
-  getBandejaInscripciones,
+  getCatalogoAdmin,
   getCodigosAcceso,
   getCohortesParaInscribirse,
-  getModulosElegibles,
-  getPagosDeModulos,
-  getPersonas,
 } from '@/lib/queries'
 import AdminHeader from '@/components/admin/admin-header'
-import BandejaInscripciones from '@/components/admin/bandeja-inscripciones'
+import BandaForma from '@/components/admin/banda-forma'
 import EscuelaPestanas from '@/components/admin/escuela-pestanas'
+import GestorCatalogo from '@/components/admin/gestor-catalogo'
 import GestorCohortes from '@/components/admin/gestor-cohortes'
 import GestorCodigos from '@/components/admin/gestor-codigos'
-import ListaPersonas from '@/components/admin/lista-personas'
-import PagosModulos from '@/components/admin/pagos-modulos'
 
-export const metadata = { title: 'Escuela FORMA · Palabras de Vida' }
+export const metadata = { title: 'Escuela · Palabras de Vida' }
 export const dynamic = 'force-dynamic'
 
-export default async function EscuelaPage() {
-  const [bandeja, cohortes, codigos, pagos, personas, elegibles, recibiendo] = await Promise.all([
-    getBandejaInscripciones(),
+type Props = { searchParams: Promise<{ tab?: string }> }
+
+/**
+ * La configuración de la escuela: qué se enseña, cuánto cuesta y cómo se entra.
+ *
+ *   - Cursos       módulos, clases y materiales
+ *   - Promociones  precio de la matrícula, cupos, fechas y dónde consignar
+ *   - Códigos      entrada sin comprobante: becas, efectivo, invitados
+ *
+ * Lo que tiene que ver con personas —aprobar matrículas y pagos, ver el
+ * avance de cada uno— vive en Estudiantes.
+ */
+export default async function EscuelaPage({ searchParams }: Props) {
+  const { tab } = await searchParams
+
+  const [catalogo, cohortes, codigos, recibiendo] = await Promise.all([
+    getCatalogoAdmin(),
     getAdminCohortes(),
     getCodigosAcceso(),
-    getPagosDeModulos(),
-    getPersonas(),
-    getModulosElegibles(),
     getCohortesParaInscribirse(),
   ])
 
-  const problema = bandeja.error ?? cohortes.error ?? personas.error
+  const problema = catalogo.error ?? cohortes.error
 
-  // Las cuatro escuelas se pueden elegir siempre, así que lo único que puede
-  // dejar a alguien a medias es llegar a la pantalla de pago y no encontrar a
-  // dónde consignar. `recibiendo` son justo las promociones que ve el alumno.
+  // Lo único que puede dejar a alguien a medias es llegar a la pantalla de
+  // pago y no encontrar a dónde consignar.
   const sinDatosPago = recibiendo.filter((cohorte) => !cohorte.datos_pago.trim())
 
   return (
     <>
-      <AdminHeader title="Escuela FORMA" />
+      <AdminHeader title="Escuela" />
       <div className="admin-content">
+        <BandaForma
+          titulo="Escuela"
+          texto="Lo que se enseña, cuánto cuesta y cómo se entra: cursos, promociones y cupones."
+        />
+
         {problema && <p className="form-error">No hay conexión con la base de datos. {problema}</p>}
 
         {!problema && sinDatosPago.length > 0 && (
@@ -54,22 +66,33 @@ export default async function EscuelaPage() {
               ? 'esa escuela'
               : sinDatosPago.map((cohorte) => cohorte.escuela_nombre).join(', ')}{' '}
             llegará a la pantalla de pago y no encontrará a dónde consignar. Complétalo en{' '}
-            <strong>Promociones</strong>.
+            <Link href="/admin/escuela?tab=promociones">
+              <strong>Promociones</strong>
+            </Link>
+            .
           </p>
         )}
 
         <EscuelaPestanas
-          pendientes={bandeja.pendientes + pagos.length}
-          registradas={personas.items.length}
-          solicitudes={
-            <>
-              <PagosModulos items={pagos} />
-              <BandejaInscripciones items={bandeja.items} />
-            </>
-          }
-          personas={<ListaPersonas items={personas.items} modulos={elegibles} />}
-          promociones={<GestorCohortes items={cohortes.items} />}
-          codigos={<GestorCodigos codigos={codigos} cohortes={cohortes.items} />}
+          inicial={tab}
+          pestanas={[
+            {
+              clave: 'cursos',
+              titulo: 'Cursos',
+              panel: <GestorCatalogo key="cursos" modulos={catalogo.modulos} />,
+            },
+            {
+              clave: 'promociones',
+              titulo: 'Promociones',
+              aviso: sinDatosPago.length,
+              panel: <GestorCohortes key="promociones" items={cohortes.items} />,
+            },
+            {
+              clave: 'codigos',
+              titulo: 'Códigos',
+              panel: <GestorCodigos key="codigos" codigos={codigos} cohortes={cohortes.items} />,
+            },
+          ]}
         />
       </div>
     </>

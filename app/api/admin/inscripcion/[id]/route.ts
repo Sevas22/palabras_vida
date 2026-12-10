@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { guardiaAdmin } from '@/lib/guardia'
-import { otorgarModulo } from '@/lib/acceso'
+import { otorgarModulo, primerModuloDe } from '@/lib/acceso'
 import { UUID } from '@/lib/admin-storage'
 import type { EstadoInscripcion } from '@/lib/inscripciones'
 
@@ -25,8 +25,9 @@ const ESTADO_PAGO: Record<EstadoInscripcion, string> = {
  * contara mal y que nadie supiera cuál de los dos es la verdad.
  *
  * Aprobar no es solo cambiar una palabra en una fila: es lo que abre el
- * contenido. Como el comprobante de la inscripción es el pago del primer
- * módulo, al aprobarla se le abre ese módulo. Y al revés — si se rechaza
+ * contenido. El comprobante de la inscripción es la matrícula, y al aprobarla
+ * se le abre el módulo 1 de la escuela; los demás se abren al aprobar el pago
+ * del módulo anterior, que se paga al terminarlo. Y al revés — si se rechaza
  * algo que ya estaba aprobado, el acceso se retira; si no, rechazar no
  * tendría ningún efecto sobre lo que la persona puede ver.
  */
@@ -67,12 +68,17 @@ export async function PATCH(request: Request, { params }: Context) {
     const sql = db()
 
     const existe = await sql`
-      select usuario_id from inscripciones where id = ${id}::uuid limit 1
+      select i.usuario_id, c.escuela_id
+      from inscripciones i
+      join cohortes c on c.id = i.cohorte_id
+      where i.id = ${id}::uuid
+      limit 1
     `
     if (existe.length === 0) {
       return NextResponse.json({ error: 'Esa inscripción ya no existe.' }, { status: 404 })
     }
     const usuarioId = existe[0].usuario_id as string
+    const escuelaId = existe[0].escuela_id as string
 
     // revisada_por queda en null si se entró con la contraseña única del
     // panel: no hay usuario a quien atribuirlo. Ver lib/guardia.ts.
@@ -94,31 +100,26 @@ export async function PATCH(request: Request, { params }: Context) {
           revisado_en = now(),
           updated_at = now()
       where inscripcion_id in (select id from cambio)
+        and tipo = 'matricula'
       returning inscripcion_id
     `
 
     if (estado === 'aprobada') {
-      const pagados = await sql`
-        select id, modulo_id from pagos
-        where inscripcion_id = ${id}::uuid
-          and modulo_id is not null
-          and estado = 'aprobado'
-      `
-
-      for (const pago of pagados) {
-        await otorgarModulo(usuarioId, pago.modulo_id as string, {
-          via: 'pago',
-          pagoId: pago.id as string,
+      const moduloUno = await primerModuloDe(escuelaId)
+      if (moduloUno) {
+        await otorgarModulo(usuarioId, moduloUno, {
+          via: 'matricula',
           otorgadoPor: usuario?.id ?? null,
         })
       }
     } else {
-      // Solo se retira lo que se abrió por un pago de esta inscripción. Un
-      // módulo regalado o entrado por código no se toca: no es de aquí.
+      // Se retira solo lo que abrió la matrícula de esta escuela. Un módulo
+      // pagado, regalado o entrado por código no se toca: no es de aquí.
       await sql`
         delete from accesos
-        where via = 'pago'
-          and pago_id in (select id from pagos where inscripcion_id = ${id}::uuid)
+        where usuario_id = ${usuarioId}::uuid
+          and via = 'matricula'
+          and modulo_id in (select id from modulos where escuela_id = ${escuelaId}::uuid)
       `
     }
 

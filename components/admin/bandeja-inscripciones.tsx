@@ -27,7 +27,14 @@ function fechaCorta(iso: string) {
   }).format(new Date(iso))
 }
 
-export default function BandejaInscripciones({ items }: { items: Inscripcion[] }) {
+export default function BandejaInscripciones({
+  items,
+  soloPendientes = false,
+}: {
+  items: Inscripcion[]
+  /** Como bandeja de trabajo: solo lo que espera decisión, sin filtros. */
+  soloPendientes?: boolean
+}) {
   const router = useRouter()
   const [filtro, setFiltro] = useState<EstadoInscripcion | 'todas'>('pendiente')
   const [rechazando, setRechazando] = useState<string | null>(null)
@@ -67,6 +74,7 @@ export default function BandejaInscripciones({ items }: { items: Inscripcion[] }
 
   return (
     <div className="bandeja">
+      {!soloPendientes && (
       <div className="bandeja-filtros">
         {FILTROS.map(({ valor, etiqueta }) => {
           const cuantas = valor === 'todas' ? items.length : items.filter((i) => i.estado === valor).length
@@ -81,6 +89,7 @@ export default function BandejaInscripciones({ items }: { items: Inscripcion[] }
           )
         })}
       </div>
+      )}
 
       {error && <p className="form-error">{error}</p>}
 
@@ -104,10 +113,18 @@ export default function BandejaInscripciones({ items }: { items: Inscripcion[] }
               >
                 <div className="solicitud-cabeza">
                   <div>
-                    <h3>{inscripcion.usuario_nombre}</h3>
+                    <h3>
+                      <a href={`/admin/estudiantes/${inscripcion.usuario_id}`}>{inscripcion.usuario_nombre}</a>
+                    </h3>
                     <p className="solicitud-escuela">
                       <span className="solicitud-punto" />
                       {inscripcion.escuela_nombre} · {inscripcion.cohorte_nombre}
+                      {inscripcion.cupon && (
+                        <span className="solicitud-cupon">
+                          Cupón {inscripcion.cupon} ·{' '}
+                          {inscripcion.descuento_pct === 100 ? 'gratis' : `-${inscripcion.descuento_pct}%`}
+                        </span>
+                      )}
                     </p>
                   </div>
                   <span className={`chip es-${inscripcion.estado}`}>

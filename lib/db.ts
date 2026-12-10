@@ -86,11 +86,17 @@ function crearPool() {
   // por ahí viaja la contraseña de la base.
   const esSupabase = /\.supabase\.(com|co)$/i.test(url.hostname)
 
+  // Una base de desarrollo en este mismo equipo no lleva TLS: la contraseña
+  // nunca sale de la máquina.
+  const esLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)
+
   return new Pool({
     connectionString: url.toString(),
-    ssl: esSupabase
-      ? { rejectUnauthorized: true, ca: CA_SUPABASE }
-      : { rejectUnauthorized: true },
+    ssl: esLocal
+      ? false
+      : esSupabase
+        ? { rejectUnauthorized: true, ca: CA_SUPABASE }
+        : { rejectUnauthorized: true },
     // En serverless cada invocación puede ser un proceso nuevo, así que el
     // pool se mantiene pequeño: lo que se busca es reutilizar la conexión
     // dentro de una misma invocación, no sostener un pool grande.

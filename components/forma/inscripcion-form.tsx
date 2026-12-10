@@ -1,13 +1,13 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { ArrowUpRight, Check, FileText, Upload } from 'lucide-react'
+import { ArrowUpRight, Check, FileText, Ticket, Upload, X } from 'lucide-react'
 import {
   COMPROBANTE_ACCEPT_ATTRIBUTE,
   MAX_COMPROBANTE_BYTES,
   isAllowedComprobante,
 } from '@/lib/media'
-import { formatearFechaSuelta, formatearPesos, type Cohorte } from '@/lib/inscripciones'
+import { conDescuento, formatearFechaSuelta, formatearPesos, type Cohorte } from '@/lib/inscripciones'
 import { subirComprobante } from '@/lib/upload-client'
 
 type Props = {
@@ -15,6 +15,8 @@ type Props = {
   /** Cohortes que esta persona ya solicitó: no se pueden volver a pedir. */
   yaSolicitadas: string[]
 }
+
+type CuponAplicado = { codigo: string; descuentoPct: number; cohorteId: string; escuelaNombre: string }
 
 /** HEIC es el formato del iPhone y el navegador no lo sabe pintar. */
 function sePuedeVerEnPantalla(mime: string) {
@@ -35,8 +37,84 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [cupon, setCupon] = useState('')
+  const [cuponOk, setCuponOk] = useState<CuponAplicado | null>(null)
+  const [validando, setValidando] = useState(false)
+  const [errorCupon, setErrorCupon] = useState<string | null>(null)
+
   const inputArchivo = useRef<HTMLInputElement>(null)
   const elegida = cohortes.find((c) => c.id === cohorteId) ?? null
+
+  // El cupón solo vale para su promoción: si la persona cambia de escuela,
+  // deja de aplicar.
+  const descuento = cuponOk && cuponOk.cohorteId === cohorteId ? cuponOk : null
+  const gratis = descuento?.descuentoPct === 100
+  const aPagar = conDescuento(elegida?.precio_cop, descuento?.descuentoPct)
+
+  const aplicarCupon = async () => {
+    if (!cupon.trim()) return
+    setValidando(true)
+    setErrorCupon(null)
+
+    try {
+      const respuesta = await fetch('/api/forma/cupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: cupon }),
+      })
+      const datos = await respuesta.json().catch(() => ({}))
+
+      if (!respuesta.ok) {
+        setErrorCupon(datos.error ?? 'No se pudo comprobar el cupón.')
+        return
+      }
+
+      if (!disponibles.some((c) => c.id === datos.cohorteId)) {
+        setErrorCupon(`Ese cupón es para ${datos.escuelaNombre}, y ya tienes una solicitud ahí.`)
+        return
+      }
+
+      setCuponOk(datos)
+      setCohorteId(datos.cohorteId)
+    } catch {
+      setErrorCupon('No hay conexión con el servidor.')
+    } finally {
+      setValidando(false)
+    }
+  }
+
+  const quitarCupon = () => {
+    setCuponOk(null)
+    setCupon('')
+    setErrorCupon(null)
+  }
+
+  /** Con un cupón del 100 % no hay nada que pagar: se entra directo. */
+  const entrarGratis = async () => {
+    if (!descuento) return
+    setEnviando(true)
+    setError(null)
+
+    try {
+      const respuesta = await fetch('/api/forma/codigo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: descuento.codigo }),
+      })
+
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}))
+        setError(datos.error ?? 'No se pudo usar el cupón.')
+        setEnviando(false)
+        return
+      }
+
+      window.location.assign('/forma/aula')
+    } catch {
+      setError('No hay conexión con el servidor.')
+      setEnviando(false)
+    }
+  }
 
   const elegirArchivo = (evento: React.ChangeEvent<HTMLInputElement>) => {
     const nuevo = evento.target.files?.[0] ?? null
@@ -71,6 +149,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
 
   const enviar = async (evento: React.FormEvent) => {
     evento.preventDefault()
+    if (gratis) return entrarGratis()
     if (!cohorteId || !archivo) return
 
     setEnviando(true)
@@ -95,6 +174,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
           montoCop: limpioMonto ? Number(limpioMonto) : undefined,
           metodo: metodo.trim() || undefined,
           referencia: referencia.trim() || undefined,
+          cupon: descuento?.codigo,
         }),
       })
 
@@ -127,7 +207,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
     )
   }
 
-  const listo = Boolean(cohorteId && archivo)
+  const listo = Boolean(cohorteId && (gratis || archivo))
 
   return (
     <form className="forma-form forma-inscripcion" onSubmit={enviar}>
@@ -163,13 +243,67 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
         </div>
       </fieldset>
 
-      {elegida?.datos_pago && (
+      <fieldset className="forma-grupo" disabled={enviando}>
+        <legend>
+          Cupón de descuento <span className="forma-opcional">opcional</span>
+        </legend>
+
+        {descuento ? (
+          <div className="forma-cupon-ok">
+            <div>
+              <strong>
+                <Ticket size={14} /> {descuento.codigo} ·{' '}
+                {gratis ? 'matrícula gratis' : `${descuento.descuentoPct}% de descuento`}
+              </strong>
+              <small>Aplica a la matrícula de {descuento.escuelaNombre}.</small>
+            </div>
+            {elegida?.precio_cop != null && (
+              <div className="forma-cupon-precio">
+                <s>{formatearPesos(elegida.precio_cop)}</s>
+                <b>{gratis ? 'Gratis' : formatearPesos(aPagar)}</b>
+              </div>
+            )}
+            <button type="button" className="forma-enlace-suelto" onClick={quitarCupon}>
+              <X size={13} /> Quitar
+            </button>
+          </div>
+        ) : (
+          <div className="forma-cupon">
+            <input
+              value={cupon}
+              spellCheck={false}
+              autoCapitalize="characters"
+              placeholder="Escribe tu cupón"
+              onChange={(e) => setCupon(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  aplicarCupon()
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="forma-boton forma-boton-borde"
+              disabled={validando || !cupon.trim()}
+              onClick={aplicarCupon}
+            >
+              <Ticket size={15} /> {validando ? 'Comprobando...' : 'Aplicar'}
+            </button>
+          </div>
+        )}
+        {errorCupon && <p className="forma-error">{errorCupon}</p>}
+      </fieldset>
+
+      {!gratis && elegida?.datos_pago && (
         <div className="forma-datos-pago">
           <p className="forma-eyebrow">Dónde consignar</p>
           <pre>{elegida.datos_pago}</pre>
         </div>
       )}
 
+      {!gratis && (
+      <>
       <fieldset className="forma-grupo" disabled={enviando}>
         <legend>Tu comprobante de pago</legend>
 
@@ -225,7 +359,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
               inputMode="numeric"
               value={monto}
               onChange={(evento) => setMonto(evento.target.value)}
-              placeholder="350000"
+              placeholder={aPagar != null ? String(aPagar) : "350000"}
             />
           </label>
           <label>
@@ -247,6 +381,8 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
           />
         </label>
       </fieldset>
+      </>
+      )}
 
       {error && <p className="forma-error">{error}</p>}
 
@@ -261,11 +397,13 @@ export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
         className="forma-boton forma-boton-claro forma-boton-ancho"
         disabled={enviando || !listo}
       >
-        {enviando ? 'Enviando...' : 'Enviar mi inscripción'} <ArrowUpRight size={15} />
+        {enviando ? 'Enviando...' : gratis ? 'Entrar a mi aula' : 'Enviar mi inscripción'} <ArrowUpRight size={15} />
       </button>
 
       <p className="forma-pie-form">
-        El administrador revisa tu pago y te avisa. Mientras tanto puedes cerrar esta página.
+        {gratis
+          ? 'Tu cupón cubre toda la matrícula: entras de una vez, sin comprobante.'
+          : 'El administrador revisa tu pago y te avisa. Mientras tanto puedes cerrar esta página.'}
       </p>
     </form>
   )

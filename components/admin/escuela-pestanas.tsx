@@ -2,40 +2,32 @@
 
 import { useState } from 'react'
 
-type Clave = 'solicitudes' | 'personas' | 'promociones' | 'codigos'
-
-type Props = {
-  solicitudes: React.ReactNode
-  personas: React.ReactNode
-  promociones: React.ReactNode
-  codigos: React.ReactNode
-  pendientes: number
-  registradas: number
+export type Pestana = {
+  clave: string
+  titulo: string
+  aviso?: number
+  panel: React.ReactNode
 }
 
 /**
- * Las cuatro caras del panel de la escuela.
+ * Las pestañas de la sección Escuela: Cursos, Promociones y Códigos.
  *
- * Los paneles llegan ya renderizados desde el servidor como children: así el
- * cliente solo decide cuál se muestra y no tiene que recibir las consultas ni
- * los datos de contacto de nadie que no esté mirando.
+ * Los paneles llegan ya renderizados desde el servidor: el cliente solo
+ * decide cuál se muestra. La pestaña inicial puede venir en la URL
+ * (?tab=promociones) para que un aviso pueda enlazar directo a ella.
  */
-export default function EscuelaPestanas({
-  solicitudes,
-  personas,
-  promociones,
-  codigos,
-  pendientes,
-  registradas,
-}: Props) {
-  const [activa, setActiva] = useState<Clave>('solicitudes')
+export default function EscuelaPestanas({ pestanas, inicial }: { pestanas: Pestana[]; inicial?: string }) {
+  const [activa, setActiva] = useState(
+    pestanas.some((p) => p.clave === inicial) ? inicial! : pestanas[0]?.clave,
+  )
 
-  const pestanas: { clave: Clave; titulo: string; aviso?: number; panel: React.ReactNode }[] = [
-    { clave: 'solicitudes', titulo: 'Solicitudes', aviso: pendientes, panel: solicitudes },
-    { clave: 'personas', titulo: 'Personas', aviso: registradas, panel: personas },
-    { clave: 'promociones', titulo: 'Promociones', panel: promociones },
-    { clave: 'codigos', titulo: 'Códigos', panel: codigos },
-  ]
+  const cambiar = (clave: string) => {
+    setActiva(clave)
+    // La URL recuerda la pestaña: recargar o volver atrás no la pierde.
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', clave)
+    window.history.replaceState(null, '', url)
+  }
 
   return (
     <div className="escuela-panel">
@@ -46,7 +38,7 @@ export default function EscuelaPestanas({
             role="tab"
             aria-selected={activa === clave}
             className={activa === clave ? 'active' : ''}
-            onClick={() => setActiva(clave)}
+            onClick={() => cambiar(clave)}
           >
             {titulo}
             {aviso != null && aviso > 0 && <span className="pestana-aviso">{aviso}</span>}

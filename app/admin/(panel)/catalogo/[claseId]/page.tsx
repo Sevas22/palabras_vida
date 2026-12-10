@@ -22,7 +22,7 @@ export default async function ClaseAdminPage({ params }: Props) {
     <>
       <AdminHeader title={datos.clase.titulo} />
       <div className="admin-content">
-        <Link className="admin-volver" href="/admin/catalogo">
+        <Link className="admin-volver" href="/admin/escuela?tab=cursos">
           <ChevronLeft size={15} /> Volver a los cursos
         </Link>
 

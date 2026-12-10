@@ -147,6 +147,38 @@ export async function otorgarModulo(
   `
 }
 
+/**
+ * Abre el módulo que sigue a `moduloId`, en la misma escuela.
+ *
+ * Es lo que pasa al aprobar el pago de un módulo terminado. Devuelve el
+ * número del módulo abierto, o null si ese era el último de la escuela.
+ */
+export async function abrirSiguienteModulo(
+  usuarioId: string,
+  moduloId: string,
+  opciones: { pagoId?: string | null; otorgadoPor?: string | null; via?: string } = {},
+): Promise<number | null> {
+  const filas = await db()`
+    select sig.id, sig.numero
+    from modulos actual
+    join modulos sig
+      on sig.escuela_id = actual.escuela_id and sig.numero > actual.numero
+    where actual.id = ${moduloId}::uuid
+    order by sig.numero
+    limit 1
+  `
+
+  if (filas.length === 0) return null
+
+  await otorgarModulo(usuarioId, filas[0].id as string, {
+    via: opciones.via ?? 'pago',
+    pagoId: opciones.pagoId ?? null,
+    otorgadoPor: opciones.otorgadoPor ?? null,
+  })
+
+  return Number(filas[0].numero)
+}
+
 /** El módulo 1 de una escuela: el que abre la matrícula. */
 export async function primerModuloDe(escuelaId: string): Promise<string | null> {
   try {

@@ -4,7 +4,7 @@ import { usuarioActual } from '@/lib/sesion'
 import { borrarDelBucket, UUID } from '@/lib/admin-storage'
 import { BUCKET_PRIVADO } from '@/lib/storage'
 import { isAllowedComprobante } from '@/lib/media'
-import { primerModuloDe } from '@/lib/acceso'
+import { buscarCupon, devolverCupon, gastarCupon } from '@/lib/cupones'
 
 /** Solo rutas con la forma que genera /api/forma/comprobante-url. */
 const RUTA_COMPROBANTE = /^comprobantes\/\d{4}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i
@@ -17,6 +17,8 @@ type Payload = {
   montoCop?: number
   metodo?: string
   referencia?: string
+  /** Cupón de descuento sobre la matrícula, si la persona tiene uno. */
+  cupon?: string
 }
 
 function esDuplicado(error: unknown) {
@@ -49,6 +51,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Ese tipo de archivo no sirve como comprobante.' }, { status: 415 })
   }
 
+  // Fuera del try para poder devolver el uso si algo falla después de gastarlo.
+  let cuponGastado: string | null = null
+
   try {
     const sql = db()
 
@@ -70,7 +75,9 @@ export async function POST(request: Request) {
     }
 
     const cohorte = cohortes[0]
-    if (cohorte.estado !== 'inscripciones') {
+    // Las cuatro escuelas se pueden elegir siempre (ver getCohortesParaInscribirse):
+    // solo una promoción cerrada deja de recibir gente.
+    if (cohorte.estado === 'cerrada') {
       await borrarDelBucket([comprobantePath], BUCKET_PRIVADO)
       return NextResponse.json(
         { error: 'Las inscripciones de esa escuela están cerradas.' },
@@ -84,12 +91,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Esa escuela ya llenó el cupo.' }, { status: 409 })
     }
 
-    // El comprobante de la inscripción ES el pago del primer módulo: no hay
-    // matrícula aparte. Dejarlo apuntando al módulo 1 desde ya hace que
-    // aprobar la inscripción y aprobar cualquier otro pago sean lo mismo —
-    // se abre el módulo que el pago diga— en vez de un caso especial.
-    const moduloUno = await primerModuloDe(cohorte.escuela_id as string)
+    // El cupón se valida contra ESTA promoción y se gasta antes de guardar:
+    // si la inscripción no llega a guardarse, se devuelve el uso.
+    let cupon: Awaited<ReturnType<typeof buscarCupon>> = null
+    if (body.cupon?.trim()) {
+      cupon = await buscarCupon(body.cupon)
+      if (!cupon || cupon.cohorteId !== cohorteId) {
+        await borrarDelBucket([comprobantePath], BUCKET_PRIVADO)
+        return NextResponse.json(
+          { error: cupon ? `Ese cupón es para ${cupon.escuelaNombre}.` : "Ese cupón no existe, ya se agotó o venció." },
+          { status: 409 },
+        )
+      }
+      if (!(await gastarCupon(cupon.id))) {
+        await borrarDelBucket([comprobantePath], BUCKET_PRIVADO)
+        return NextResponse.json({ error: "Ese cupón se acaba de agotar." }, { status: 409 })
+      }
+    }
+    const cuponId = cupon?.id ?? null
+    cuponGastado = cuponId
+    const cuponPct = cupon?.descuentoPct ?? null
 
+    // El comprobante de la inscripción es la MATRÍCULA. Los módulos se pagan
+    // al terminarlos, desde el aula (ver /api/forma/pago-modulo).
+    //
     // Las dos filas en una sola sentencia: si el pago fallara por separado
     // quedaría una inscripción sin comprobante, que el administrador vería
     // como una solicitud vacía sin saber qué pasó.
@@ -100,11 +125,13 @@ export async function POST(request: Request) {
     // sentencia no devuelve nada, que es por donde sale el 409 de abajo.
     const filas = await sql`
       with nueva as (
-        insert into inscripciones (usuario_id, cohorte_id, estado, via)
-        values (${usuario.id}::uuid, ${cohorteId}::uuid, 'pendiente', 'comprobante')
+        insert into inscripciones (usuario_id, cohorte_id, estado, via, codigo_id, descuento_pct)
+        values (${usuario.id}::uuid, ${cohorteId}::uuid, 'pendiente', 'comprobante', ${cuponId}::uuid, ${cuponPct}::smallint)
         on conflict (usuario_id, cohorte_id) do update
           set estado = 'pendiente',
               via = 'comprobante',
+              codigo_id = excluded.codigo_id,
+              descuento_pct = excluded.descuento_pct,
               motivo_rechazo = null,
               revisada_por = null,
               revisada_en = null,
@@ -114,7 +141,7 @@ export async function POST(request: Request) {
       )
       insert into pagos (
         inscripcion_id, comprobante_path, comprobante_mime, comprobante_bytes,
-        monto_cop, metodo, referencia, concepto, modulo_id
+        monto_cop, metodo, referencia, concepto, tipo
       )
       select
         nueva.id,
@@ -124,13 +151,14 @@ export async function POST(request: Request) {
         ${Number.isFinite(body.montoCop) ? Math.round(body.montoCop!) : null},
         ${body.metodo?.trim() || null},
         ${body.referencia?.trim() || null},
-        'Módulo 1',
-        ${moduloUno}::uuid
+        ${cupon ? `Matrícula (cupón ${cupon.codigo}, -${cupon.descuentoPct}%)` : 'Matrícula'},
+        'matricula'
       from nueva
       returning inscripcion_id
     `
 
     if (filas.length === 0) {
+      if (cuponId) await devolverCupon(cuponId)
       await borrarDelBucket([comprobantePath], BUCKET_PRIVADO)
       return NextResponse.json(
         { error: 'Ya tienes una solicitud para esa escuela. Mírala en tu aula.' },
@@ -140,6 +168,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, inscripcionId: filas[0].inscripcion_id }, { status: 201 })
   } catch (error) {
+    if (cuponGastado) await devolverCupon(cuponGastado).catch(() => {})
     if (esDuplicado(error)) {
       // El comprobante subido ya no tiene fila que lo represente.
       await borrarDelBucket([comprobantePath], BUCKET_PRIVADO)

@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ChevronLeft, Clock3, Download, FileText, Image as Iconoimagen, Lock, Link2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock3, Download, FileText, Image as Iconoimagen, Lock, Link2 } from 'lucide-react'
 import { puedeVerClase, urlDeMaterial } from '@/lib/acceso'
-import { getMaterialesDeClase } from '@/lib/queries'
-import { cuandoSeAbre, ETIQUETA_MATERIAL, urlIncrustable, type Material } from '@/lib/catalogo'
+import { getMaterialesDeClase, getModulosParaUsuario } from '@/lib/queries'
+import { cuandoSeAbre, ETIQUETA_MATERIAL, marcarClases, urlIncrustable, type Material } from '@/lib/catalogo'
+import MarcarVista from '@/components/forma/marcar-vista'
+import Marca from '@/components/marca'
 import { usuarioActual } from '@/lib/sesion'
 
 type Props = { params: Promise<{ id: string }> }
@@ -92,8 +94,8 @@ export default async function ClasePage({ params }: Props) {
         texto: 'El administrador aún la está preparando. Vuelve en unos días.',
       },
       'sin-acceso': {
-        titulo: 'Esta clase es de un módulo que no has pagado',
-        texto: 'La escuela todavía no te ha abierto este módulo.',
+        titulo: 'Esta clase es de un módulo que todavía no se te abre',
+        texto: 'Cada módulo se abre cuando se confirma el pago del anterior. Revisa tu aula para ver en qué vas.',
       },
       'todavia-no': {
         titulo: 'Esta clase todavía no se abre',
@@ -122,7 +124,21 @@ export default async function ClasePage({ params }: Props) {
     )
   }
 
-  const materiales = await getMaterialesDeClase(clase.id)
+  const [materiales, modulos] = await Promise.all([
+    getMaterialesDeClase(clase.id),
+    getModulosParaUsuario(usuario.id),
+  ])
+
+  // El módulo de esta clase, con el avance de la persona: da las migas, los
+  // puntos de arriba y a qué clase llevan las flechas.
+  const modulo = modulos.find((m) => m.id === clase.modulo_id)
+  const hermanas = modulo ? (marcarClases(modulo).clases ?? []) : []
+  const posicion = hermanas.findIndex((c) => c.id === clase.id)
+  const anterior = posicion > 0 ? hermanas[posicion - 1] : null
+  const siguiente = posicion >= 0 && posicion < hermanas.length - 1 ? hermanas[posicion + 1] : null
+  const estaVista = Boolean(hermanas[posicion]?.completada)
+  const faltan = (modulo?.totalClases ?? 0) - (modulo?.completadas ?? 0)
+  const esUltima = !estaVista && faltan === 1
 
   // Las URLs se firman aquí, una por material, y solo después de que
   // puedeVerClase haya dicho que sí. Firmarlas antes sería dejar enlaces
@@ -132,13 +148,35 @@ export default async function ClasePage({ params }: Props) {
   )
 
   return (
-    <main className="forma-clase-pagina">
+    <main className="forma-clase-pagina" style={{ '--escuela': modulo?.escuela_color } as React.CSSProperties}>
+      <Marca forma="trazo-c" className="clase-marca-trazo" />
+      <Marca forma="salpicadura-b" className="clase-marca-gotas" />
       <div className="forma-wrap forma-clase-cuerpo">
         <Link className="forma-volver" href="/forma/aula">
           <ChevronLeft size={15} /> Volver a mi aula
         </Link>
 
-        <p className="forma-eyebrow">Clase {clase.numero}</p>
+        {modulo && (
+          <>
+            <p className="clase-migas">
+              <b>{modulo.escuela_nombre}</b> · Módulo {modulo.numero} · Clase {clase.numero} de{' '}
+              {modulo.totalClases}
+            </p>
+            <div className="clase-puntos" aria-hidden>
+              {hermanas.map((c) =>
+                c.estado === 'abierta' ? (
+                  <Link
+                    key={c.id}
+                    href={`/forma/clase/${c.id}`}
+                    className={c.id === clase.id ? 'es-esta' : c.completada ? 'es-vista' : ''}
+                  />
+                ) : (
+                  <span key={c.id} />
+                ),
+              )}
+            </div>
+          </>
+        )}
         <h1>{clase.titulo}</h1>
         {clase.descripcion && <p className="forma-clase-intro">{clase.descripcion}</p>}
 
@@ -166,6 +204,22 @@ export default async function ClasePage({ params }: Props) {
             })}
           </div>
         )}
+
+        <div className="clase-cierre">
+          <MarcarVista claseId={clase.id} completada={estaVista} esUltima={esUltima} />
+          <div className="clase-nav">
+            {anterior && (
+              <Link className="forma-boton forma-boton-borde" href={`/forma/clase/${anterior.id}`}>
+                <ChevronLeft size={15} /> Anterior
+              </Link>
+            )}
+            {siguiente && siguiente.estado === 'abierta' && (
+              <Link className="forma-boton forma-boton-claro" href={`/forma/clase/${siguiente.id}`}>
+                Siguiente <ChevronRight size={15} />
+              </Link>
+            )}
+          </div>
+        </div>
       </div>
     </main>
   )

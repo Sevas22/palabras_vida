@@ -11,7 +11,9 @@
  * de firmar nada.
  */
 
-export type TipoMaterial = 'video' | 'audio' | 'pdf' | 'imagen' | 'enlace'
+import type { EstadoModulo, EstadoPagoModulo } from '@/lib/progreso'
+
+export type TipoMaterial ='video' | 'audio' | 'pdf' | 'imagen' | 'enlace'
 export type ProveedorMaterial = 'supabase' | 'externo'
 
 /**
@@ -63,6 +65,8 @@ export type Clase = ClaseRow & {
   materiales?: Material[]
   /** Cuántos materiales tiene, para pintar la ficha sin traérselos. */
   materiales_n?: number
+  /** La persona ya la marcó como vista. */
+  completada?: boolean
 }
 
 export type ModuloRow = {
@@ -88,6 +92,14 @@ export type Modulo = ModuloRow & {
   accesoDesde?: string | null
   /** Hay un pago suyo esperando revisión. */
   pagoPendiente?: boolean
+  /** Clases del módulo, publicadas o no. Terminarlo es completarlas todas. */
+  totalClases?: number
+  /** Cuántas ha marcado como vistas. */
+  completadas?: number
+  /** El pago más reciente de este módulo. */
+  ultimoPago?: { id: string; estado: EstadoPagoModulo; nota: string | null; creado: string } | null
+  /** Dónde va con este módulo. Ver lib/progreso.ts. */
+  estado?: EstadoModulo
   /** Cuántas personas lo tienen abierto. Solo para el panel. */
   alumnos_n?: number
 }

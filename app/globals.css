@@ -900,3 +900,471 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
 .persona-dar label { display: flex; flex-direction: column; gap: 7px; text-transform: uppercase; letter-spacing: .09em; font-size: 9px; font-weight: 700; color: var(--muted); }
 .persona-dar select, .persona-dar input { font: inherit; font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--ink); background: #fff; border: 1px solid var(--line); padding: 10px 11px; }
 .persona-dar select:focus, .persona-dar input:focus { outline: 0; border-color: var(--gold); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   AULA — el espacio del estudiante
+   ──────────────────────────────────────────────────────────────────────────
+   Tablero por escuela: cifras y anillo de avance arriba, el aviso de pago
+   cuando toca, el botón grande de «continúa» y la ruta de diez módulos.
+   El color de cada escuela entra por --escuela; el resto es la marca FORMA.
+   ══════════════════════════════════════════════════════════════════════════ */
+.aula { --panel: #1c1c1c; --panel-2: #232323; }
+.aula-cuerpo { padding-block: 48px 110px; display: flex; flex-direction: column; gap: 34px; }
+.aula-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid !important; place-items: center; background: var(--agua); color: var(--negro); font-size: 12px; font-weight: 900; letter-spacing: .02em; }
+.aula-saludo h1 { font-size: clamp(40px, 5.4vw, 66px); margin: 0; }
+.aula-saludo-texto { display: flex; align-items: center; gap: 9px; color: var(--tenue); font-size: 14px; margin: 16px 0 0; }
+.aula-saludo-texto svg { color: var(--agua); flex: none; }
+
+/* Latido: lo que se está comprobando ahora mismo. */
+.aula-latido { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--escuela, var(--agua)); flex: none; display: inline-block; }
+.aula-latido::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: aula-latir 1.8s ease-out infinite; }
+@keyframes aula-latir { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aula-latido::after { animation: none; } }
+
+/* ── Pasos de la matrícula ─────────────────────────────────────────────── */
+.aula-pasos { list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: paso; }
+.aula-pasos li { position: relative; display: flex; flex-direction: column; gap: 10px; font-size: 12px; font-weight: 600; color: var(--tenue); padding-top: 14px; border-top: 2px solid #ffffff17; }
+.aula-pasos li.es-hecho { border-top-color: var(--agua); color: var(--crema); }
+.aula-pasos li.es-actual { border-top-color: var(--escuela, var(--naranja)); color: var(--crema); }
+.aula-pasos-punto { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #ffffff2a; font-size: 11px; font-weight: 800; }
+.aula-pasos li.es-hecho .aula-pasos-punto { background: var(--agua); border-color: var(--agua); color: var(--negro); }
+.aula-pasos li.es-actual .aula-pasos-punto { border-color: var(--escuela, var(--naranja)); color: var(--escuela, var(--naranja)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--escuela, var(--naranja)) 22%, transparent); }
+
+/* ── Matrícula en espera ───────────────────────────────────────────────── */
+.aula-espera { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--borde); padding: 38px 40px 36px; }
+.aula-espera::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--escuela); }
+.aula-espera::after { content: ''; position: absolute; right: -120px; top: -120px; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--escuela) 26%, transparent), transparent 70%); pointer-events: none; }
+.aula-espera-icono { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--escuela) 16%, transparent); margin-bottom: 22px; }
+.aula-espera.es-rechazada .aula-espera-icono { background: #e8622c22; color: var(--naranja); }
+.aula-espera h2 { font-size: clamp(26px, 3.4vw, 38px); margin-bottom: 14px; }
+.aula-espera-texto { color: #cfcac0; font-size: 15px; line-height: 1.7; max-width: 640px; margin: 0 0 6px; }
+.aula-espera .forma-boton { margin-top: 24px; }
+
+/* ── Tablero de la escuela ─────────────────────────────────────────────── */
+.aula-escuela { display: flex; flex-direction: column; gap: 18px; }
+.aula-hero { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 30px; background: linear-gradient(120deg, color-mix(in srgb, var(--escuela) 20%, #1a1a1a) 0%, #1a1a1a 58%); border: 1px solid var(--borde); padding: 38px 42px; }
+.aula-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--escuela); }
+.aula-hero h2 { font-size: clamp(32px, 4.4vw, 52px); }
+.aula-hero .forma-eyebrow { color: var(--escuela); }
+.aula-cifras { display: flex; gap: 38px; margin-top: 28px; flex-wrap: wrap; }
+.aula-cifras div { display: flex; flex-direction: column; gap: 6px; }
+.aula-cifras strong { font-size: 30px; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+.aula-cifras em { font-style: normal; font-size: 16px; color: var(--tenue); font-weight: 600; }
+.aula-cifras span { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--tenue); font-weight: 800; }
+
+.aula-anillo { position: relative; width: 150px; height: 150px; flex: none; }
+.aula-anillo svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.aula-anillo circle { fill: none; stroke-width: 9; }
+.aula-anillo-fondo { stroke: #ffffff14; }
+.aula-anillo-valor { stroke: var(--escuela); stroke-linecap: round; transition: stroke-dashoffset .8s ease; }
+.aula-anillo-texto { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.aula-anillo-texto strong { font-size: 32px; font-weight: 900; letter-spacing: -.03em; }
+.aula-anillo-texto span { font-size: 9px; text-transform: uppercase; letter-spacing: .14em; color: var(--tenue); font-weight: 800; }
+
+/* ── Aviso de pago del módulo ──────────────────────────────────────────── */
+.aula-aviso-pago { display: flex; align-items: center; gap: 18px; padding: 22px 26px; border: 1px solid var(--borde); background: var(--panel); flex-wrap: wrap; }
+.aula-aviso-pago > div { flex: 1; min-width: 220px; }
+.aula-aviso-pago strong { display: block; font-size: 16px; margin-bottom: 5px; }
+.aula-aviso-pago p { color: var(--tenue); font-size: 13px; line-height: 1.6; margin: 0; }
+.aula-aviso-pago.es-pagar { border-color: color-mix(in srgb, var(--escuela) 60%, transparent); background: color-mix(in srgb, var(--escuela) 10%, #1a1a1a); }
+.aula-aviso-pago.es-pagar > svg { color: var(--escuela); flex: none; }
+.aula-aviso-pago.es-revision { border-color: #25a7aa55; background: #25a7aa12; --escuela: var(--agua); }
+.aula-aviso-pago.es-revision .aula-latido { margin-inline: 4px; }
+.aula-aviso-pago.es-rechazado { border-color: #e8622c66; background: #e8622c12; }
+.aula-aviso-pago.es-rechazado > svg { color: var(--naranja); flex: none; }
+
+/* ── Continúa ──────────────────────────────────────────────────────────── */
+.aula-continuar { display: flex; align-items: center; gap: 20px; background: var(--crema); color: var(--negro); padding: 20px 26px; transition: transform .16s; }
+.aula-continuar:hover { transform: translateY(-2px); }
+.aula-continuar.es-quieto { background: var(--panel); color: var(--crema); border: 1px solid var(--borde); }
+.aula-continuar.es-quieto:hover { transform: none; }
+.aula-continuar-play { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--escuela); color: var(--negro); flex: none; }
+.aula-continuar-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.aula-continuar-texto small { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; opacity: .6; }
+.aula-continuar-texto strong { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+
+/* ── La ruta de módulos ────────────────────────────────────────────────── */
+.aula-ruta-cabeza { margin-top: 22px; }
+.aula-ruta-cabeza h3 { font-size: 24px; margin-bottom: 8px; }
+.aula-ruta-cabeza p { color: var(--tenue); font-size: 13px; line-height: 1.65; margin: 0; max-width: 640px; }
+.aula-ruta { list-style: none; margin: 0; padding: 0; position: relative; }
+.aula-ruta::before { content: ''; position: absolute; left: 19px; top: 22px; bottom: 22px; width: 2px; background: #ffffff12; }
+.aula-modulo { position: relative; display: flex; gap: 18px; padding-bottom: 12px; }
+.aula-modulo-nodo { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 12px; background: var(--negro); border: 2px solid #ffffff22; color: var(--tenue); font-size: 13px; font-weight: 900; }
+.aula-modulo.es-pagado .aula-modulo-nodo { background: var(--agua); border-color: var(--agua); color: var(--negro); }
+.aula-modulo:is(.es-en_curso, .es-por_pagar, .es-pago_rechazado) .aula-modulo-nodo { border-color: var(--escuela); color: var(--escuela); box-shadow: 0 0 0 5px color-mix(in srgb, var(--escuela) 18%, transparent); }
+.aula-modulo.es-pago_en_revision .aula-modulo-nodo { border-color: var(--agua); color: var(--agua); }
+
+.aula-modulo-caja { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--borde); }
+.aula-modulo.es-bloqueado .aula-modulo-caja { background: transparent; }
+.aula-modulo:is(.es-en_curso, .es-por_pagar) .aula-modulo-caja { border-color: color-mix(in srgb, var(--escuela) 45%, transparent); }
+.aula-modulo-caja summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; cursor: pointer; flex-wrap: wrap; }
+.aula-modulo-caja summary::-webkit-details-marker { display: none; }
+.aula-modulo-caja summary:hover h3 { color: var(--escuela); }
+.aula-modulo-titulo small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .16em; color: var(--tenue); font-weight: 800; margin-bottom: 6px; }
+.aula-modulo-titulo h3 { font-size: 18px; transition: color .15s; }
+.aula-modulo.es-bloqueado .aula-modulo-titulo h3 { color: var(--tenue); font-weight: 600; }
+.aula-modulo-meta { display: flex; align-items: center; gap: 12px; }
+.aula-modulo-cuenta { font-size: 13px; font-weight: 800; color: var(--tenue); }
+.aula-chip { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .13em; padding: 6px 10px; border: 1px solid var(--borde); color: var(--tenue); white-space: nowrap; }
+.aula-chip.es-en_curso { border-color: var(--escuela); color: var(--escuela); }
+.aula-chip.es-por_pagar { background: var(--escuela); border-color: var(--escuela); color: var(--negro); }
+.aula-chip.es-pago_en_revision { border-color: var(--agua); color: var(--agua); }
+.aula-chip.es-pago_rechazado { border-color: var(--naranja); color: var(--naranja); }
+.aula-chip.es-pagado { background: #25a7aa22; border-color: transparent; color: var(--agua); }
+
+.aula-barra { display: block; height: 3px; background: #ffffff10; margin: 0 22px 4px; }
+.aula-barra > span { display: block; height: 100%; background: var(--escuela); transition: width .6s ease; }
+.aula-modulo-desc { color: var(--tenue); font-size: 13px; line-height: 1.65; margin: 12px 22px 0; }
+.aula-modulo-nota { display: flex; align-items: center; gap: 9px; color: var(--tenue); font-size: 12px; margin: 0; padding: 4px 22px 18px; }
+
+.aula-clases { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--borde); }
+.aula-clase > a, .aula-clase > span { display: flex; align-items: center; gap: 15px; padding: 14px 22px; border-bottom: 1px solid var(--borde); }
+.aula-clase:last-child > a, .aula-clase:last-child > span { border-bottom: 0; }
+.aula-clase > a:hover { background: #ffffff08; }
+.aula-clase > a:hover > svg { transform: translateX(2px); }
+.aula-clase svg { flex: none; transition: transform .15s; }
+.aula-clase.es-abierta > a > svg { color: var(--escuela); }
+.aula-clase:is(.es-proxima, .es-bloqueada) { color: var(--tenue); }
+.aula-clase-marca { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #ffffff26; font-size: 11px; font-weight: 800; flex: none; }
+.aula-clase.es-abierta .aula-clase-marca { border-color: var(--escuela); color: var(--escuela); }
+.aula-clase-marca.es-vista { background: var(--agua) !important; border-color: var(--agua) !important; color: var(--negro) !important; }
+.aula-clase-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.aula-clase-texto strong { font-size: 14px; font-weight: 600; }
+.aula-clase.es-vista .aula-clase-texto strong { color: #cfcac0; }
+.aula-clase-texto small { font-size: 11px; color: var(--tenue); }
+
+.aula-bienvenida { background: var(--panel); border: 1px solid var(--borde); padding: 40px; }
+.aula-bienvenida h2 { font-size: clamp(28px, 3.6vw, 42px); margin-bottom: 14px; max-width: 700px; }
+.aula-bienvenida > p { color: #cfcac0; font-size: 15px; line-height: 1.7; max-width: 640px; margin: 0; }
+.aula-bienvenida .aula-pasos { margin-bottom: 28px; }
+.aula-escuelas { margin-top: 38px; }
+
+/* ── Página de la clase: progreso y navegación ─────────────────────────── */
+.clase-migas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 800; color: var(--tenue); margin: 26px 0 16px; }
+.clase-migas b { color: var(--escuela, var(--agua)); font-weight: 800; }
+.clase-puntos { display: flex; gap: 6px; margin: 0 0 30px; }
+.clase-puntos a, .clase-puntos span { flex: 1; height: 4px; background: #ffffff14; }
+.clase-puntos .es-vista { background: var(--agua); }
+.clase-puntos .es-esta { background: var(--escuela, var(--agua)); box-shadow: 0 0 0 1px var(--crema); }
+.clase-cierre { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--borde); margin-top: 40px; padding-top: 28px; }
+.clase-marcar { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--crema); background: transparent; color: var(--crema); padding: 15px 22px; font: inherit; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; cursor: pointer; transition: background .15s, color .15s; }
+.clase-marcar:hover:not(:disabled) { background: var(--crema); color: var(--negro); }
+.clase-marcar.es-vista { background: var(--agua); border-color: var(--agua); color: var(--negro); }
+.clase-marcar:disabled { opacity: .5; cursor: wait; }
+.clase-nav { display: flex; gap: 10px; }
+
+/* ── Pagar un módulo ───────────────────────────────────────────────────── */
+.pago-modulo-resumen { position: relative; overflow: hidden; background: color-mix(in srgb, var(--escuela) 14%, #1a1a1a); border: 1px solid var(--borde); padding: 30px 30px 26px; margin-bottom: 30px; }
+.pago-modulo-resumen::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--escuela); }
+.pago-modulo-resumen h1 { font-size: clamp(30px, 4vw, 44px) !important; margin: 0 0 10px !important; }
+.pago-modulo-resumen p { color: #cfcac0; font-size: 14px; line-height: 1.7; margin: 0; }
+.pago-modulo-monto { display: flex; align-items: baseline; gap: 12px; margin-top: 20px; }
+.pago-modulo-monto strong { font-size: 40px; font-weight: 900; letter-spacing: -.03em; }
+.pago-modulo-monto span { color: var(--tenue); font-size: 12px; }
+
+@media (max-width: 800px) {
+  .aula-cuerpo { padding-block: 32px 80px; gap: 26px; }
+  .aula-hero { flex-direction: column-reverse; align-items: flex-start; padding: 28px 22px; }
+  .aula-anillo { width: 120px; height: 120px; }
+  .aula-cifras { gap: 24px; }
+  .aula-espera, .aula-bienvenida { padding: 28px 22px; }
+  .aula-pasos { grid-template-columns: 1fr 1fr; row-gap: 18px; }
+  .aula-continuar { padding: 16px 18px; gap: 14px; }
+  .aula-continuar-texto strong { font-size: 16px; }
+  .aula-ruta::before { left: 15px; }
+  .aula-modulo { gap: 12px; }
+  .aula-modulo-nodo { width: 32px; height: 32px; font-size: 12px; }
+  .aula-modulo-caja summary, .aula-clase > a, .aula-clase > span { padding-inline: 16px; }
+  .aula-barra { margin-inline: 16px; }
+  .aula-modulo-nota, .aula-modulo-desc { padding-inline: 16px; margin-inline: 0; }
+  .clase-cierre { flex-direction: column; align-items: stretch; }
+  .clase-nav { justify-content: space-between; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PANEL — Estudiantes y la ficha de cada uno
+   Papel y tinta, como el resto del panel. El color de la escuela solo
+   aparece como acento.
+   ══════════════════════════════════════════════════════════════════════════ */
+.est-cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px; }
+.est-cifras div { background: #fff; border: 1px solid var(--line); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.est-cifras strong { font: 34px Georgia, serif; line-height: 1; }
+.est-cifras span { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
+.est-cifras .es-alerta { border-color: #e2d3a8; background: #fbf3e2; }
+.est-cifras .es-alerta strong { color: #8a6d22; }
+
+.est-barra { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.est-buscar { display: flex; align-items: center; gap: 9px; background: #fff; border: 1px solid var(--line); padding: 0 12px; min-width: 300px; flex: 1; max-width: 420px; color: var(--muted); }
+.est-buscar:focus-within { border-color: var(--gold); }
+.est-buscar input { border: 0; outline: 0; background: transparent; padding: 11px 0; font: inherit; font-size: 13px; flex: 1; color: var(--ink); }
+.est-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+.est-filtros button { border: 1px solid var(--line); background: transparent; padding: 8px 12px; font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; gap: 7px; align-items: center; }
+.est-filtros button span { font-size: 10px; background: var(--cream); padding: 1px 6px; border-radius: 100px; color: var(--ink); }
+.est-filtros button.activo { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.est-filtros button.activo span { background: #ffffff26; color: var(--paper); }
+
+.est-tabla { background: #fff; border: 1px solid var(--line); }
+.est-fila { display: grid; grid-template-columns: minmax(220px, 2.2fr) 1.6fr .9fr .6fr 1fr auto; gap: 14px; align-items: center; padding: 13px 18px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+.est-fila:last-child { border-bottom: 0; }
+.est-fila.es-cabeza { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: var(--muted); background: var(--paper); padding-block: 10px; }
+a.est-fila:hover { background: #faf8f3; }
+.est-persona { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.est-persona > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.est-persona strong { font-size: 13.5px; }
+.est-persona small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.est-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.est-escuelas { display: flex; gap: 6px; flex-wrap: wrap; }
+.est-escuela { font-size: 11px; font-weight: 700; padding: 4px 9px 4px 8px; border-left: 3px solid var(--escuela); background: var(--paper); }
+.est-escuela.es-pendiente { background: #fbf3e2; }
+.est-escuela.es-rechazada { opacity: .55; text-decoration: line-through; }
+.est-tenue { color: var(--muted); font-size: 12px; }
+.est-ir { display: flex; align-items: center; gap: 8px; justify-content: flex-end; color: var(--muted); }
+
+/* ── Ficha ─────────────────────────────────────────────────────────────── */
+.ficha { display: flex; flex-direction: column; gap: 22px; }
+.ficha-volver { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); align-self: flex-start; }
+.ficha-volver:hover { color: var(--ink); }
+.ficha-eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 700; margin: 0 0 6px; }
+
+.ficha-perfil { display: flex; gap: 22px; align-items: center; background: #fff; border: 1px solid var(--line); padding: 24px 26px; flex-wrap: wrap; }
+.ficha-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font: 22px Georgia, serif; flex: none; }
+.ficha-perfil-datos { flex: 1; min-width: 240px; }
+.ficha-perfil-datos h2 { font: 30px Georgia, serif; margin: 0 0 10px; }
+.ficha-perfil-datos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; }
+.ficha-perfil-datos li { display: flex; align-items: center; gap: 7px; color: #3d3b37; }
+.ficha-perfil-datos li svg { color: var(--muted); }
+.ficha-wa { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; font-size: 11px; font-weight: 700; color: #2f7d4f; border: 1px solid #bfdcc9; padding: 3px 8px; }
+.ficha-perfil-meta { display: flex; gap: 26px; margin: 0; }
+.ficha-perfil-meta dt { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+.ficha-perfil-meta dd { margin: 0; font-size: 13px; }
+
+.ficha-escuela { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--escuela); }
+.ficha-escuela-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.ficha-escuela-cabeza h3 { font: 24px Georgia, serif; margin: 0; }
+.ficha-matricula { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 18px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.ficha-matricula-datos { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin: 0; font-size: 12.5px; color: var(--muted); }
+.ficha-matricula-datos strong { font-size: 18px; color: var(--ink); }
+.ficha-motivo { font-size: 12px; color: #9c4b41; margin: 8px 0 0; }
+.ficha-decision { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.ficha-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.ficha-rechazo { display: flex; flex-direction: column; gap: 8px; width: min(420px, 100%); }
+.ficha-rechazo textarea { border: 1px solid var(--line); padding: 10px 12px; font: inherit; font-size: 13px; resize: vertical; outline: 0; }
+.ficha-rechazo textarea:focus { border-color: var(--gold); }
+
+.ficha-avance { display: flex; align-items: center; gap: 30px; padding: 18px 24px; flex-wrap: wrap; }
+.ficha-avance > div { display: flex; align-items: baseline; gap: 8px; }
+.ficha-avance strong { font: 24px Georgia, serif; }
+.ficha-avance > div span { font-size: 12px; color: var(--muted); }
+.ficha-avance > .ficha-avance-barra { flex: 1; min-width: 160px; }
+.ficha-avance-barra { display: block; height: 5px; background: var(--cream); }
+.ficha-avance-barra > span { display: block; height: 100%; background: var(--escuela, var(--gold)); }
+
+.ficha-modulos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ficha-modulo { padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.ficha-modulo:last-child { border-bottom: 0; }
+.ficha-modulo.es-bloqueado { background: #fcfbf8; }
+.ficha-modulo-fila { display: grid; grid-template-columns: 34px minmax(160px, 1.6fr) minmax(150px, 1fr) 150px; gap: 16px; align-items: center; }
+.ficha-modulo-num { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+.ficha-modulo.es-pagado .ficha-modulo-num { background: var(--escuela); border-color: var(--escuela); color: #fff; }
+.ficha-modulo:is(.es-en_curso, .es-por_pagar, .es-pago_en_revision, .es-pago_rechazado) .ficha-modulo-num { border-color: var(--escuela); color: var(--ink); }
+.ficha-modulo-titulo { display: flex; flex-direction: column; gap: 3px; }
+.ficha-modulo-titulo strong { font-size: 13.5px; }
+.ficha-modulo-titulo small { font-size: 11px; color: var(--muted); }
+.ficha-modulo.es-bloqueado .ficha-modulo-titulo strong { color: var(--muted); font-weight: 400; }
+.ficha-modulo-avance { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.ficha-estado { justify-self: end; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; padding: 5px 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.ficha-estado.es-en_curso { color: #3d6e8a; border-color: #bcd3e0; background: #eef5f9; }
+.ficha-estado.es-por_pagar { color: #8a6d22; border-color: #e2d3a8; background: #f6efdc; }
+.ficha-estado.es-pago_en_revision { color: #fff; border-color: #c2543f; background: #c2543f; }
+.ficha-estado.es-pago_rechazado { color: #9c4b41; border-color: #e3b9b1; background: #f8e9e6; }
+.ficha-estado.es-pagado { color: #4a6b40; border-color: #c3d8bc; background: #e7f0e4; }
+.ficha-modulo-acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; padding-left: 50px; }
+.ficha-modulo-acciones:empty { display: none; }
+.ficha-modulo-acciones:not(:empty) { margin-top: 12px; }
+.ficha-manual { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; background: var(--paper); border: 1px solid var(--line); padding: 12px; }
+.ficha-manual label { display: flex; flex-direction: column; gap: 5px; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--muted); }
+.ficha-manual :is(select, input) { border: 1px solid var(--line); background: #fff; padding: 9px 10px; font: inherit; font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--ink); min-width: 130px; }
+
+.ficha-historial-tabla { background: #fff; border: 1px solid var(--line); }
+.ficha-historial-fila { display: grid; grid-template-columns: 1.6fr 1fr 1fr 120px 110px; gap: 14px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ficha-historial-fila:last-child { border-bottom: 0; }
+.ficha-historial-fila > span:first-child { display: flex; flex-direction: column; gap: 3px; }
+.ficha-historial-fila small { color: var(--muted); font-size: 11px; }
+.ficha-enlace { font-size: 12px; font-weight: 700; text-decoration: underline; }
+
+@media (max-width: 900px) {
+  .est-cifras { grid-template-columns: 1fr 1fr; }
+  .est-fila { grid-template-columns: 1fr auto; }
+  .est-fila > span:nth-child(n+2):not(.est-ir) { display: none; }
+  .est-fila.es-cabeza { display: none; }
+  .ficha-modulo-fila { grid-template-columns: 34px 1fr; }
+  .ficha-modulo-avance, .ficha-estado { grid-column: 2; justify-self: start; }
+  .ficha-modulo-acciones { padding-left: 0; }
+  .ficha-historial-fila { grid-template-columns: 1fr 1fr; }
+  .ficha-decision { align-items: flex-start; }
+}
+
+/* ── Bandeja «Por revisar» dentro de Estudiantes ───────────────────────── */
+.est-bandeja { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); padding: 22px 24px 24px; margin-bottom: 34px; }
+.est-bandeja .admin-subtitulo { margin-top: 0; }
+.est-bandeja .pagos-modulos .admin-subtitulo { font-size: 17px; margin-top: 14px; }
+.est-bandeja-sub { font: 17px Georgia, serif; margin: 22px 0 12px; }
+.est-al-dia { display: flex; align-items: center; gap: 9px; color: #4a6b40; font-size: 13px; margin: 6px 0 0; }
+
+/* ── Cupones ───────────────────────────────────────────────────────────── */
+.codigo-nuevo { grid-template-columns: 2fr 90px 80px 110px 1.2fr auto; }
+.codigo-opcional { text-transform: none; letter-spacing: normal; font-weight: 400; }
+.codigo-pct { flex: none; min-width: 62px; text-align: center; font: 20px Georgia, serif; color: var(--ink); }
+.codigo-pct.es-gratis { font: 700 11px Arial, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: #4a6b40; }
+.codigo-cerrado { font-style: normal; font-size: 9px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: #9c4b41; border: 1px solid #e3b9b1; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
+.codigo-usos { display: block; height: 3px; background: var(--cream); margin-top: 3px; max-width: 260px; }
+.codigo-usos > span { display: block; height: 100%; background: var(--escuela, var(--gold)); }
+
+/* El cupón en la inscripción del estudiante */
+.forma-cupon { display: flex; gap: 10px; }
+.forma-cupon input { flex: 1; min-width: 0; background: #0f0f0f; border: 1px solid var(--borde); color: var(--crema); padding: 13px; font: inherit; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; outline: 0; }
+.forma-cupon input:focus { border-color: var(--agua); }
+.forma-cupon-ok { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; background: #25a7aa14; border: 1px solid #25a7aa55; padding: 14px 16px; margin-top: 12px; }
+.forma-cupon-ok strong { display: block; font-size: 14px; }
+.forma-cupon-ok small { color: var(--tenue); font-size: 12px; }
+.forma-cupon-precio { display: flex; align-items: baseline; gap: 10px; }
+.forma-cupon-precio s { color: var(--tenue); font-size: 13px; }
+.forma-cupon-precio b { font-size: 22px; font-weight: 900; color: var(--agua); }
+@media (max-width: 1100px) { .codigo-nuevo { grid-template-columns: 1fr 1fr 1fr; } }
+@media (max-width: 800px) { .forma-cupon { flex-direction: column; } }
+.solicitud-cupon { margin-left: 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #4a6b40; border: 1px solid #b9d0ae; padding: 2px 7px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MARCA — brochazos, salpicaduras y grano del kit FORMA
+   ──────────────────────────────────────────────────────────────────────────
+   Las piezas son máscaras (public/marca/trazos): toman el color de --tinta,
+   o el de la escuela, o el aguamarina. Siempre en los bordes, detrás del
+   contenido y nunca encima del logo.
+   ══════════════════════════════════════════════════════════════════════════ */
+.marca {
+  position: absolute; z-index: 0; pointer-events: none; display: block;
+  background-color: var(--tinta, var(--escuela, #25A7AA));
+  -webkit-mask: var(--forma-marca) center / contain no-repeat;
+  mask: var(--forma-marca) center / contain no-repeat;
+}
+.marca-trazo-a       { --forma-marca: url('/marca/trazos/trazo-a.png');       aspect-ratio: 360 / 320; }
+.marca-trazo-b       { --forma-marca: url('/marca/trazos/trazo-b.png');       aspect-ratio: 340 / 380; }
+.marca-trazo-c       { --forma-marca: url('/marca/trazos/trazo-c.png');       aspect-ratio: 1; }
+.marca-salpicadura-a { --forma-marca: url('/marca/trazos/salpicadura-a.png'); aspect-ratio: 235 / 155; }
+.marca-salpicadura-b { --forma-marca: url('/marca/trazos/salpicadura-b.png'); aspect-ratio: 190 / 105; }
+
+/* El grano del papel del kit, en SVG para no pesar nada. */
+.forma-zona, .banda-forma {
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── Aula ───────────────────────────────────────────────────────────────── */
+.forma-aula.aula { position: relative; overflow: clip; background: var(--grano), radial-gradient(ellipse at 85% 0%, #25a7aa12, transparent 55%), var(--negro); }
+.aula-cuerpo, .forma-aula-barra { position: relative; z-index: 1; }
+.aula-marca-arriba { width: 230px; top: 64px; right: -30px; opacity: .85; }
+.aula-marca-gotas  { width: 210px; top: 120px; right: 170px; opacity: .8; }
+.aula-marca-abajo  { width: 420px; bottom: -40px; left: -150px; opacity: .55; transform: scaleY(-1); }
+
+/* El saludo respira más antes de la primera tarjeta. */
+.aula-cuerpo { gap: 40px; }
+.aula-saludo { padding-bottom: 6px; }
+.aula-saludo .forma-eyebrow { color: var(--agua); }
+
+/* La tarjeta de la escuela lleva su brochazo y sus gotas. */
+.aula-hero { isolation: isolate; }
+.aula-hero > :not(.marca) { position: relative; z-index: 1; }
+.aula-hero-trazo { width: 340px; right: 150px; bottom: -150px; opacity: .22; }
+.aula-hero-gotas { width: 190px; top: 16px; right: 230px; opacity: .5; }
+
+.aula-espera { isolation: isolate; background: var(--grano), var(--panel); }
+.aula-espera > :not(.marca) { position: relative; z-index: 1; }
+.aula-espera-gotas { width: 230px; top: 18px; right: 26px; opacity: .6; }
+
+.aula-bienvenida { position: relative; overflow: hidden; isolation: isolate; background: var(--grano), var(--panel); padding: 46px 44px 44px; }
+.aula-bienvenida > :not(.marca) { position: relative; z-index: 1; }
+.aula-bienvenida-trazo { width: 300px; top: -110px; right: -60px; opacity: .8; }
+.aula-bienvenida-gotas { width: 170px; top: 40px; right: 240px; opacity: .75; }
+.aula-bienvenida .forma-boton { margin-top: 4px; }
+.aula-escuelas { margin-top: 48px; padding-top: 36px; border-top: 1px solid var(--borde); }
+
+/* Tarjetas de escuela: un brochazo chico de su color en la esquina. */
+.forma-escuela { position: relative; overflow: hidden; }
+.forma-escuela::after {
+  content: ''; position: absolute; width: 120px; aspect-ratio: 1; right: -26px; bottom: -30px; pointer-events: none;
+  background: var(--escuela); opacity: .28; transition: opacity .2s, transform .3s;
+  -webkit-mask: url('/marca/trazos/trazo-c.png') center / contain no-repeat;
+  mask: url('/marca/trazos/trazo-c.png') center / contain no-repeat;
+}
+.forma-escuela:hover::after { opacity: .7; transform: translate(-6px, -6px); }
+.forma-escuela > * { position: relative; }
+
+/* La página de la clase. */
+.forma-clase-pagina { position: relative; overflow: clip; background: var(--grano), var(--negro); }
+.forma-clase-cuerpo { position: relative; z-index: 1; }
+.clase-marca-trazo { width: 200px; top: 30px; right: -20px; opacity: .7; }
+.clase-marca-gotas { width: 170px; top: 230px; right: 60px; opacity: .45; }
+
+@media (max-width: 800px) {
+  .aula-marca-gotas, .aula-hero-trazo, .aula-bienvenida-gotas { display: none; }
+  .aula-marca-arriba { width: 150px; right: -40px; }
+  .aula-hero-gotas, .aula-espera-gotas { width: 130px; opacity: .35; }
+  .aula-bienvenida { padding: 32px 24px; }
+  .aula-bienvenida-trazo { width: 150px; top: -90px; right: -60px; opacity: .55; }
+}
+
+/* ── Panel: menú lateral y franja FORMA ─────────────────────────────────── */
+/* Pegada a la pantalla: el menú no se pierde al bajar, y las marcas quedan
+   a la vista en su borde inferior en vez de al fondo de la página. */
+.admin-sidebar { position: sticky; top: 0; height: 100vh; align-self: flex-start; overflow: hidden; flex: none; }
+@media (max-width: 800px) {
+  .admin-sidebar { position: relative; height: auto; align-self: stretch; }
+  .sidebar-trazo, .sidebar-gotas { display: none; }
+}
+.admin-sidebar > :not(.marca) { position: relative; z-index: 1; }
+.sidebar-trazo { width: 230px; right: -120px; bottom: -40px; opacity: .6; }
+.sidebar-gotas { width: 120px; left: 26px; bottom: 120px; opacity: .6; }
+
+.banda-forma {
+  position: relative; overflow: hidden; isolation: isolate; margin-bottom: 30px;
+  background: var(--grano), radial-gradient(ellipse at 10% 0%, #25a7aa1f, transparent 50%), #161616;
+  color: #F4F0E7; font-family: var(--fuente-forma), system-ui, sans-serif;
+  padding: 30px 34px; border-bottom: 3px solid #25A7AA;
+  --agua: #25A7AA; --naranja: #E8622C;
+}
+.banda-forma > :not(.marca) { position: relative; z-index: 1; }
+.banda-forma-trazo-1 { width: 260px; left: -90px; top: -90px; opacity: .55; }
+.banda-forma-trazo-2 { width: 230px; right: -50px; bottom: -120px; opacity: .85; }
+.banda-forma-gotas   { width: 190px; right: 120px; top: 8px; opacity: .8; }
+.banda-forma-cabeza { display: flex; align-items: center; gap: 26px; }
+.banda-forma-logo { height: 34px; width: auto; flex: none; padding-right: 26px; border-right: 1px solid #ffffff26; }
+.banda-forma-capsula { display: inline-block; margin: 0 0 8px; font-size: 9px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #161616; background: #25A7AA; padding: 4px 9px; }
+.banda-forma h2 { font-family: inherit; font-weight: 900; font-size: 30px; letter-spacing: -.025em; line-height: 1; margin: 0; }
+.banda-forma-texto { margin: 8px 0 0; color: #b8b3a8; font-size: 13px; max-width: 560px; line-height: 1.55; }
+.banda-forma-cuerpo { margin-top: 26px; }
+
+/* Las cifras de Estudiantes, sobre la franja negra. */
+.banda-forma .est-cifras { margin: 0; }
+.banda-forma .est-cifras div { background: #ffffff0a; border: 1px solid #ffffff1c; border-top: 3px solid var(--cifra, #ffffff33); backdrop-filter: blur(2px); }
+.banda-forma .est-cifras div:nth-child(1) { --cifra: #F4F0E7; }
+.banda-forma .est-cifras div:nth-child(2) { --cifra: #25A7AA; }
+.banda-forma .est-cifras div:nth-child(3) { --cifra: #F0B43C; }
+.banda-forma .est-cifras div:nth-child(4) { --cifra: #E8622C; }
+.banda-forma .est-cifras strong { font-family: inherit; font-weight: 900; font-size: 36px; color: #F4F0E7; }
+.banda-forma .est-cifras span { color: #9a968d; }
+.banda-forma .est-cifras .es-alerta { background: #f0b43c1a; border-color: #f0b43c55; border-top-color: #F0B43C; }
+.banda-forma .est-cifras .es-alerta strong { color: #F0B43C; }
+
+/* La bandeja «Por revisar» toma el acento de FORMA en vez del dorado. */
+.est-bandeja { border-top-color: #E8622C; }
+
+@media (max-width: 900px) {
+  .banda-forma { padding: 24px 20px; }
+  .banda-forma-cabeza { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .banda-forma-logo { border: 0; padding: 0; }
+  .banda-forma-gotas { display: none; }
+  .banda-forma .est-cifras { grid-template-columns: 1fr 1fr; }
+}
+
+/* El aviso de pago también al pie del módulo terminado, donde se mira. */
+.aula-aviso-pago.en-modulo { border-width: 1px 0 0; margin: 0; padding: 20px 26px; }
