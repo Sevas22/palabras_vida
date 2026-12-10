@@ -20,7 +20,11 @@ export default function AdminSidebar() {
   const pathname = usePathname()
 
   const logout = async () => {
-    await fetch('/api/admin/logout', { method: 'POST' })
+    // Se cierran las dos puertas: la clave compartida y la cuenta personal.
+    await Promise.all([
+      fetch('/api/admin/logout', { method: 'POST' }).catch(() => {}),
+      fetch('/api/forma/salir', { method: 'POST' }).catch(() => {}),
+    ])
     // Recarga completa para vaciar cualquier resto del panel en la caché del router.
     window.location.assign('/admin/login')
   }

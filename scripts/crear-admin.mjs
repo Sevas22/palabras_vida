@@ -126,7 +126,7 @@ try {
     console.log('     contraseña: la que pusiste en PASSWORD')
   }
   console.log('')
-  console.log('     Entra en /forma/entrar')
+  console.log('     Entra en /admin/login')
   console.log('')
 } finally {
   await cliente.end()

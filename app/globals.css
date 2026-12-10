@@ -1255,7 +1255,7 @@ a.est-fila:hover { background: #faf8f3; }
 .marca-salpicadura-b { --forma-marca: url('/marca/trazos/salpicadura-b.png'); aspect-ratio: 190 / 105; }
 
 /* El grano del papel del kit, en SVG para no pesar nada. */
-.forma-zona, .banda-forma {
+.forma-zona, .banda-forma, .acceso-marca {
   --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -1368,3 +1368,71 @@ a.est-fila:hover { background: #faf8f3; }
 
 /* El aviso de pago también al pie del módulo terminado, donde se mira. */
 .aula-aviso-pago.en-modulo { border-width: 1px 0 0; margin: 0; padding: 20px 26px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ACCESO AL PANEL — dos columnas: la marca a la izquierda, el formulario
+   a la derecha. En el celular la marca se vuelve una franja arriba.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acceso { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 1.05fr) 1fr; background: var(--cream); }
+
+.acceso-marca {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+  padding: 48px 56px; color: #f4f0e7;
+  background: var(--grano), radial-gradient(ellipse at 20% 10%, #25a7aa22, transparent 55%), radial-gradient(ellipse at 90% 100%, #e8622c22, transparent 50%), #141414;
+}
+.acceso-marca > :not(.marca) { position: relative; z-index: 1; }
+.acceso-marca .brand { width: 120px; filter: none; mix-blend-mode: screen; }
+.acceso-trazo-1 { width: 300px; top: 38%; left: -200px; opacity: .55; }
+.acceso-gotas-1 { width: 230px; top: 70px; right: 50px; opacity: .85; }
+.acceso-trazo-2 { width: 360px; right: -110px; bottom: -110px; opacity: .9; }
+.acceso-gotas-2 { width: 180px; left: 40px; bottom: 90px; opacity: .55; }
+
+.acceso-marca-texto { max-width: 440px; }
+.acceso-eyebrow { margin: 0 0 18px; font-size: 10px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #25A7AA; }
+.acceso-marca h2 { font: 400 clamp(34px, 3.6vw, 50px) / 1.05 Georgia, serif; letter-spacing: -.035em; margin: 0 0 30px; }
+.acceso-marca h2 em { color: var(--gold); }
+.acceso-marca ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.acceso-marca li { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #c9c4b9; }
+.acceso-marca li::before { content: ''; width: 18px; height: 2px; background: #E8622C; flex: none; }
+.acceso-marca li:nth-child(2)::before { background: #25A7AA; }
+.acceso-marca li:nth-child(3)::before { background: var(--gold); }
+.acceso-pie { margin: 0; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #8a857b; }
+
+.acceso-lado { display: grid; place-items: center; padding: 48px 28px; }
+.acceso-form { width: min(400px, 100%); display: flex; flex-direction: column; }
+.acceso-form h1 { font: 400 40px Georgia, serif; letter-spacing: -.04em; margin: 14px 0 8px; color: var(--ink); }
+.acceso-ayuda { margin: 0 0 30px; color: var(--muted); font-size: 14px; }
+
+.acceso-campo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.acceso-campo > span { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.acceso-input { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); padding: 0 14px; transition: border-color .15s, box-shadow .15s; }
+.acceso-input:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px #b08a3e26; }
+.acceso-input > svg { color: var(--muted); flex: none; }
+.acceso-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 14px 0; font: inherit; font-size: 15px; color: var(--ink); }
+.acceso-ver { border: 0; background: transparent; color: var(--muted); padding: 6px; display: grid; place-items: center; cursor: pointer; }
+.acceso-ver:hover { color: var(--ink); }
+
+.acceso-boton { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; background: var(--ink); color: #fff; padding: 16px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; position: relative; overflow: hidden; transition: background .2s; }
+.acceso-boton::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #25A7AA, #E8622C); }
+.acceso-boton:hover:not(:disabled) { background: #000; }
+.acceso-boton:disabled { background: #b9b5ac; cursor: not-allowed; }
+.acceso-boton:disabled::after { opacity: 0; }
+
+.acceso-separador { display: flex; align-items: center; gap: 14px; margin: 26px 0 16px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .14em; }
+.acceso-separador::before, .acceso-separador::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.acceso-alterno { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 13px; font: inherit; font-size: 13px; cursor: pointer; }
+.acceso-alterno:hover { border-color: var(--ink); }
+.acceso-volver { align-self: center; margin-top: 28px; font-size: 12px; color: var(--muted); }
+.acceso-volver:hover { color: var(--ink); }
+
+@media (max-width: 860px) {
+  .acceso { grid-template-columns: 1fr; }
+  .acceso-marca { padding: 28px 24px 32px; gap: 22px; }
+  .acceso-marca h2 { font-size: 30px; margin-bottom: 0; }
+  .acceso-marca ul, .acceso-pie, .acceso-gotas-2 { display: none; }
+  .acceso-trazo-1 { width: 260px; }
+  .acceso-trazo-2 { width: 220px; bottom: -120px; }
+  .acceso-gotas-1 { width: 150px; top: 20px; right: 20px; }
+  .acceso-lado { padding: 36px 22px 48px; place-items: start center; }
+}
