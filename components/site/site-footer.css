@@ -1,0 +1,73 @@
+/* Pie del sitio: el mismo mundo del logo que la portada del home. */
+.pie {
+  --pie-fondo: #1d1915;
+  --pie-oro: #c9a24b;
+  --pie-tiza: #f6f1e7;
+  position: relative; overflow: hidden;
+  background: var(--pie-fondo); color: var(--pie-tiza);
+  font-family: var(--f-archivo), Arial, Helvetica, sans-serif;
+  border-top: 1px solid rgb(246 241 231 / .1);
+}
+/* Un filo de oro arriba, como el del logo, que se desvanece hacia los lados. */
+.pie::before {
+  content: ''; position: absolute; top: 0; left: 50%; width: min(720px, 80%); height: 1px; transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--pie-oro), transparent);
+}
+.pie-ancho { width: min(1200px, calc(100% - 64px)); margin-inline: auto; }
+.pie a:focus-visible { outline: 2px solid var(--pie-oro); outline-offset: 3px; }
+
+.pie-grid {
+  display: grid; grid-template-columns: 1.8fr 1fr 1fr; gap: 48px;
+  padding-block: 80px 64px;
+}
+
+.pie-logo { display: inline-block; width: 190px; margin: -18px 0 -10px -24px; }
+/* El logo es una foto con fondo negro texturizado: se recorta el borde y
+   se sube el contraste para que el fondo desaparezca al mezclarse. */
+.pie-logo img {
+  display: block; width: 100%;
+  clip-path: inset(14% 6% 14% 6%);
+  filter: contrast(1.35) brightness(.95);
+  mix-blend-mode: screen;
+}
+.pie-marca p {
+  margin: 6px 0 0; max-width: 18ch;
+  font: italic 400 24px/1.3 var(--f-literata), Georgia, serif; color: rgb(246 241 231 / .88);
+}
+.pie-redes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.pie-redes a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--pie-tiza);
+  box-shadow: inset 0 0 0 1px rgb(246 241 231 / .2);
+  transition: background-color .18s, color .18s, box-shadow .18s;
+}
+.pie-redes a:hover { background: var(--pie-oro); color: var(--pie-fondo); box-shadow: none; }
+
+.pie-columna { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pie-columna h2 {
+  margin: 0 0 12px; font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0;
+  color: var(--pie-oro);
+}
+.pie-columna-forma h2 { color: #25a7aa; }
+.pie-columna a {
+  display: inline-flex; align-items: center; gap: 5px; padding-block: 6px;
+  font-size: 15px; color: rgb(246 241 231 / .72); text-decoration: none;
+  transition: color .15s;
+}
+.pie-columna a:hover { color: var(--pie-tiza); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+
+.pie-final {
+  display: flex; justify-content: space-between; gap: 20px; padding-block: 22px 28px;
+  border-top: 1px solid rgb(246 241 231 / .1); font-size: 13px; color: rgb(246 241 231 / .45);
+}
+.pie-final a { color: inherit; }
+.pie-final a:hover { color: var(--pie-tiza); }
+
+@media (max-width: 900px) {
+  .pie-ancho { width: calc(100% - 40px); }
+  .pie-grid { grid-template-columns: 1fr 1fr; gap: 40px 24px; padding-block: 64px 48px; }
+  .pie-marca { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .pie-final { flex-direction: column; gap: 8px; }
+}

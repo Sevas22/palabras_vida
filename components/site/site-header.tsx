@@ -19,11 +19,12 @@ const LINKS = [
   { href: '/recursos', label: 'Recursos' },
 ]
 
-export default function SiteHeader() {
+/** tono "oscuro": la cabecera va encima de una portada oscura (el home). */
+export default function SiteHeader({ tono = 'claro' }: { tono?: 'claro' | 'oscuro' }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <header className="site-header">
+    <header className={`site-header${tono === 'oscuro' ? ' site-header-oscuro' : ''}`}>
       <Brand href="/" />
       <nav className={menuOpen ? 'nav-open' : ''} aria-label="Navegación principal">
         {LINKS.map(({ href, label }) => (

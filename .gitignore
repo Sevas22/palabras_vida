@@ -20,3 +20,6 @@ node_modules
 # Next.js
 next-env.d.ts
 *.tsbuildinfo
+
+# Base de prueba local (PGlite): datos de mentira, nunca se sube
+.dev-db/
