@@ -66,7 +66,7 @@ function Barra({ valor }: { valor: number }) {
 
 /** Los cuatro pasos de la matrícula, para que nadie se quede sin saber dónde va. */
 function Pasos({ actual }: { actual: 1 | 2 | 3 | 4 }) {
-  const pasos = ['Cuenta creada', 'Matrícula enviada', 'Comprobando tu pago', 'Aula abierta']
+  const pasos = ['Cuenta creada', 'Matrícula enviada', 'Validando tu pago', 'Aula abierta']
 
   return (
     <ol className="aula-pasos">
@@ -90,6 +90,8 @@ function Pasos({ actual }: { actual: 1 | 2 | 3 | 4 }) {
 
 function MatriculaEnEspera({ inscripcion }: { inscripcion: Inscripcion }) {
   const rechazada = inscripcion.estado === 'rechazada'
+  // Vino del formulario: la plataforma no tiene su comprobante, y no puede decir que sí.
+  const porFuera = !inscripcion.pagos?.some((p) => p.comprobante_path)
 
   return (
     <section
@@ -101,12 +103,14 @@ function MatriculaEnEspera({ inscripcion }: { inscripcion: Inscripcion }) {
         {rechazada ? <CircleAlert size={26} /> : <span className="aula-latido" />}
       </div>
       <p className="forma-eyebrow">Escuela de {inscripcion.escuela_nombre}</p>
-      <h2>{rechazada ? 'No pudimos validar tu pago' : 'Estamos comprobando tu pago'}</h2>
+      <h2>{rechazada ? 'No pudimos validar tu pago' : 'Estamos validando tu pago'}</h2>
       <p className="aula-espera-texto">
         {rechazada
           ? inscripcion.motivo_rechazo ||
             'Revisamos tu comprobante y no logramos confirmarlo. Envíalo de nuevo con una foto donde se lean bien la fecha y el valor.'
-          : 'Recibimos tu comprobante de matrícula. En cuanto el equipo de la escuela lo confirme se abre tu aula con el primer módulo. Normalmente tarda menos de un día.'}
+          : porFuera
+            ? 'Ya tenemos tu inscripción. El equipo de la escuela está revisando los comprobantes que llegaron por WhatsApp y, cuando confirme el tuyo, se abre en tu aula lo que pagaste. Si todavía no lo has enviado, mándalo por WhatsApp a la escuela.'
+            : 'Recibimos tu comprobante de matrícula. En cuanto el equipo de la escuela lo confirme se abre tu aula con el primer módulo. Normalmente tarda menos de un día.'}
       </p>
 
       {!rechazada && <Pasos actual={3} />}
@@ -173,7 +177,7 @@ function AvisoPago({ modulo, enModulo = false }: { modulo: Modulo; enModulo?: bo
 //  Un módulo en la ruta
 // ─────────────────────────────────────────────────────────────────────────
 
-function FilaClase({ clase }: { clase: Clase }) {
+function FilaClase({ clase, porClases }: { clase: Clase; porClases: boolean }) {
   const abierta = clase.estado === 'abierta'
   const contenido = (
     <>
@@ -188,7 +192,9 @@ function FilaClase({ clase }: { clase: Clase }) {
             : clase.estado === 'proxima'
               ? cuandoSeAbre(clase.disponibleEl)
               : clase.estado === 'bloqueada'
-                ? 'Se abre con el módulo'
+                ? porClases
+                  ? 'No incluida en tu pago'
+                  : 'Se abre con el módulo'
                 : 'Disponible'}
         </small>
       </span>
@@ -251,9 +257,16 @@ function ModuloEnRuta({ modulo, abierto }: { modulo: Modulo; abierto: boolean })
         ) : (
           <ol className="aula-clases">
             {clases.map((clase) => (
-              <FilaClase key={clase.id} clase={clase} />
+              <FilaClase key={clase.id} clase={clase} porClases={estado === 'por_clases'} />
             ))}
           </ol>
+        )}
+
+        {estado === 'por_clases' && (
+          <p className="aula-modulo-nota">
+            <Lock size={13} /> Estás tomando este módulo por clases. Para abrir otra, envía tu pago a la
+            escuela por WhatsApp.
+          </p>
         )}
 
         {(estado === 'por_pagar' || estado === 'pago_rechazado' || estado === 'pago_en_revision') && (
@@ -289,7 +302,7 @@ function TableroEscuela({ modulos }: { modulos: Modulo[] }) {
   // La siguiente clase por ver, para el botón grande de «continuar».
   let siguiente: { clase: Clase; modulo: Modulo } | null = null
   for (const modulo of modulos) {
-    if (!modulo.tieneAcceso || modulo.estado === 'pagado') continue
+    if (modulo.estado === 'bloqueado' || modulo.estado === 'pagado') continue
     const clase = (marcarClases(modulo).clases ?? []).find((c) => c.estado === 'abierta' && !c.completada)
     if (clase) {
       siguiente = { clase, modulo }

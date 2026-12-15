@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { guardiaAdmin } from '@/lib/guardia'
-import { otorgarModulo, primerModuloDe } from '@/lib/acceso'
+import { clasesDeUnaEscuela, nombreDeClases, otorgarModulo, primerModuloDe, type ClaseParaAbrir } from '@/lib/acceso'
 import { UUID } from '@/lib/admin-storage'
 import type { EstadoInscripcion } from '@/lib/inscripciones'
 
@@ -42,7 +42,15 @@ export async function PATCH(request: Request, { params }: Context) {
     return NextResponse.json({ error: 'Identificador inválido.' }, { status: 400 })
   }
 
-  let body: { estado?: string; motivo?: string; nota?: string }
+  let body: {
+    estado?: string
+    motivo?: string
+    nota?: string
+    /** Qué módulo abrir al aprobar. Sin esto, el primero. */
+    moduloId?: unknown
+    /** Solo estas clases, para quien no pagó el módulo completo. */
+    clases?: unknown
+  }
   try {
     body = await request.json()
   } catch {
@@ -80,6 +88,33 @@ export async function PATCH(request: Request, { params }: Context) {
     const usuarioId = existe[0].usuario_id as string
     const escuelaId = existe[0].escuela_id as string
 
+    // Se comprueba qué se va a abrir ANTES de aprobar: un error a mitad
+    // dejaría a la persona aprobada y con el aula vacía.
+    let clases: ClaseParaAbrir[] | null = null
+    let moduloId: string | null = null
+    if (estado === 'aprobada') {
+      if (body.clases !== undefined) {
+        clases = await clasesDeUnaEscuela(body.clases)
+        if (!clases || clases[0].escuela_id !== escuelaId) {
+          return NextResponse.json({ error: 'Elige al menos una clase de esa escuela.' }, { status: 400 })
+        }
+      } else if (body.moduloId !== undefined) {
+        const pedido = body.moduloId
+        const valido =
+          typeof pedido === 'string' &&
+          UUID.test(pedido) &&
+          (await sql`select 1 from modulos where id = ${pedido}::uuid and escuela_id = ${escuelaId}::uuid`)
+            .length > 0
+        if (!valido) return NextResponse.json({ error: 'Ese módulo no es de esa escuela.' }, { status: 400 })
+        moduloId = pedido
+      } else {
+        moduloId = await primerModuloDe(escuelaId)
+      }
+    }
+    // El historial debe decir qué se pagó: unas clases, no la matrícula entera.
+    const concepto = clases ? nombreDeClases(clases) : null
+    const valorClases = clases ? clases.reduce((s, c) => s + c.precio_cop, 0) : null
+
     // revisada_por queda en null si se entró con la contraseña única del
     // panel: no hay usuario a quien atribuirlo. Ver lib/guardia.ts.
     await sql`
@@ -96,6 +131,11 @@ export async function PATCH(request: Request, { params }: Context) {
       )
       update pagos
       set estado = ${ESTADO_PAGO[estado]},
+          concepto = coalesce(
+            ${concepto}::text,
+            case when concepto like 'Clase%' then 'Matrícula' else concepto end
+          ),
+          monto_cop = coalesce(monto_cop, ${valorClases}::int),
           revisado_por = ${usuario?.id ?? null}::uuid,
           revisado_en = now(),
           updated_at = now()
@@ -105,9 +145,15 @@ export async function PATCH(request: Request, { params }: Context) {
     `
 
     if (estado === 'aprobada') {
-      const moduloUno = await primerModuloDe(escuelaId)
-      if (moduloUno) {
-        await otorgarModulo(usuarioId, moduloUno, {
+      if (clases) {
+        await sql`
+          insert into accesos (usuario_id, clase_id, via, otorgado_por)
+          select ${usuarioId}::uuid, c, 'matricula', ${usuario?.id ?? null}::uuid
+          from unnest(${clases.map((c) => c.id)}::uuid[]) as c
+          on conflict (usuario_id, clase_id) where clase_id is not null do nothing
+        `
+      } else if (moduloId) {
+        await otorgarModulo(usuarioId, moduloId, {
           via: 'matricula',
           otorgadoPor: usuario?.id ?? null,
         })
@@ -119,7 +165,14 @@ export async function PATCH(request: Request, { params }: Context) {
         delete from accesos
         where usuario_id = ${usuarioId}::uuid
           and via = 'matricula'
-          and modulo_id in (select id from modulos where escuela_id = ${escuelaId}::uuid)
+          and (
+            modulo_id in (select id from modulos where escuela_id = ${escuelaId}::uuid)
+            or clase_id in (
+              select c.id from clases c
+              join modulos m on m.id = c.modulo_id
+              where m.escuela_id = ${escuelaId}::uuid
+            )
+          )
       `
     }
 

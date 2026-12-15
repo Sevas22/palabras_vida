@@ -42,7 +42,8 @@ export type Cohorte = CohorteRow & {
 export type PagoRow = {
   id: string
   inscripcion_id: string
-  comprobante_path: string
+  /** null cuando llegó por fuera de la plataforma (WhatsApp, efectivo). */
+  comprobante_path: string | null
   comprobante_mime: string | null
   comprobante_bytes: number | null
   monto_cop: number | null

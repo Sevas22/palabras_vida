@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Users } from 'lucide-react'
+import { Banknote, Pencil, TriangleAlert } from 'lucide-react'
+import Marca from '@/components/marca'
 import {
   ETIQUETA_COHORTE,
+  formatearFechaSuelta,
   formatearPesos,
   type Cohorte,
   type EstadoCohorte,
@@ -91,44 +93,35 @@ export default function GestorCohortes({ items }: { items: Cohorte[] }) {
     <div className="cohortes">
       {error && <p className="form-error">{error}</p>}
 
-      <p className="admin-ayuda">
-        Una promoción es un grupo que empieza en una fecha. Las cuatro escuelas se pueden elegir
-        siempre, así que el estado no abre ni cierra la puerta: decide{' '}
-        <strong>a cuál de las promociones de esa escuela entra</strong> la gente que se inscriba
-        hoy. Manda la que esté en <strong>inscripciones abiertas</strong>; si no hay, la que esté{' '}
-        <strong>en curso</strong>; y si tampoco, el borrador más reciente. Lo que sí hace falta
-        son los datos para consignar que escribas aquí: sin ellos el alumno no sabe a dónde pagar.
-      </p>
+      <details className="promo-ayuda">
+        <summary>¿A qué promoción entra quien se inscribe hoy?</summary>
+        <p>
+          A la que tenga <strong>inscripciones abiertas</strong>. Si no hay, a la que esté{' '}
+          <strong>en curso</strong>, y si tampoco, al borrador más reciente. Las cuatro escuelas se
+          pueden elegir siempre, salvo que cierres su promoción.
+        </p>
+      </details>
 
+      <div className="promos">
       {items.map((cohorte) => {
         const abierta = editando === cohorte.id
         const trabajando = ocupado === cohorte.id
+        const sinPago = !cohorte.datos_pago.trim() && cohorte.estado !== 'cerrada'
+        const inicio = formatearFechaSuelta(cohorte.fecha_inicio)
+        const fin = formatearFechaSuelta(cohorte.fecha_fin)
 
         return (
           <article
             key={cohorte.id}
-            className="cohorte"
+            className={`promo es-${cohorte.estado}${abierta ? ' es-editando' : ''}`}
             style={{ '--escuela': cohorte.escuela_color } as React.CSSProperties}
           >
-            <div className="cohorte-cabeza">
-              <div>
-                <h3>
-                  <span className="cohorte-punto" />
-                  {cohorte.escuela_nombre}
-                </h3>
-                <p className="cohorte-meta">
-                  {cohorte.nombre}
-                  {cohorte.precio_cop != null && ` · ${formatearPesos(cohorte.precio_cop)}`}
-                  {cohorte.cupo != null && ` · cupo ${cohorte.cupo}`}
-                </p>
-              </div>
-              <div className="cohorte-cabeza-fin">
-                <span className="chip-inscritos">
-                  <Users size={13} /> {cohorte.inscritos ?? 0}
-                </span>
-                <span className={`chip es-${cohorte.estado}`}>{ETIQUETA_COHORTE[cohorte.estado]}</span>
-              </div>
-            </div>
+            <header className="promo-cartel">
+              <Marca forma="trazo-b" color="#161616" className="promo-trazo" />
+              <Marca forma="salpicadura-a" color="#161616" className="promo-gotas" />
+              <span className="promo-estado">{ETIQUETA_COHORTE[cohorte.estado]}</span>
+              <h3>{cohorte.escuela_nombre}</h3>
+            </header>
 
             {abierta && borrador ? (
               <div className="cohorte-form">
@@ -233,20 +226,62 @@ export default function GestorCohortes({ items }: { items: Cohorte[] }) {
                 </div>
               </div>
             ) : (
-              <div className="cohorte-acciones">
-                <button className="boton-suave" onClick={() => abrir(cohorte)}>
-                  Editar
-                </button>
-                {!cohorte.datos_pago && cohorte.estado === 'inscripciones' && (
-                  <span className="cohorte-alerta">
-                    Falta decir dónde consignar: la gente no sabrá a dónde pagar.
-                  </span>
+              <div className="promo-cuerpo">
+                <p className="promo-nombre">{cohorte.nombre}</p>
+
+                <dl className="promo-cifras">
+                  <div>
+                    <dt>Matrícula</dt>
+                    <dd className={cohorte.precio_cop == null ? 'es-vacio' : ''}>
+                      {formatearPesos(cohorte.precio_cop) ?? 'Sin precio'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Estudiantes</dt>
+                    <dd>
+                      {cohorte.inscritos ?? 0}
+                      {cohorte.cupo != null && <small> de {cohorte.cupo}</small>}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="promo-fechas">
+                  {inicio ? `Empieza el ${inicio}` : 'Sin fecha de inicio'}
+                  {fin && ` y termina el ${fin}`}
+                </p>
+
+                {sinPago ? (
+                  <p className="promo-pago es-falta">
+                    <TriangleAlert size={17} aria-hidden />
+                    <span>
+                      <strong>Faltan los datos para consignar</strong>
+                      Quien se inscriba no sabrá a dónde pagar.
+                    </span>
+                  </p>
+                ) : (
+                  <p className="promo-pago">
+                    <Banknote size={17} aria-hidden />
+                    <span>
+                      <strong>Dónde consignar</strong>
+                      {cohorte.datos_pago.trim() || 'Sin datos'}
+                    </span>
+                  </p>
                 )}
+
+                <button
+                  type="button"
+                  className={`promo-boton${sinPago ? ' es-urgente' : ''}`}
+                  aria-label={`${sinPago ? 'Completar datos de' : 'Editar'} ${cohorte.escuela_nombre}`}
+                  onClick={() => abrir(cohorte)}
+                >
+                  <Pencil size={15} aria-hidden /> {sinPago ? 'Completar datos' : 'Editar promoción'}
+                </button>
               </div>
             )}
           </article>
         )
       })}
+      </div>
     </div>
   )
 }

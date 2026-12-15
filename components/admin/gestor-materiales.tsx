@@ -2,11 +2,19 @@
 
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Link2, Trash2, Upload } from 'lucide-react'
+import { FileText, Headphones, Image as Foto, Link2, Play, Trash2, Upload } from 'lucide-react'
 import { MATERIAL_ACCEPT_ATTRIBUTE, MAX_MATERIAL_BYTES, isAllowedMaterial, tipoDeMaterial } from '@/lib/media'
 import { subirMaterial } from '@/lib/upload-client'
 import { ETIQUETA_MATERIAL, type Material, type TipoMaterial } from '@/lib/catalogo'
 import { formatBytes } from '@/lib/format'
+
+const ICONO: Record<TipoMaterial, typeof Play> = {
+  video: Play,
+  audio: Headphones,
+  pdf: FileText,
+  imagen: Foto,
+  enlace: Link2,
+}
 
 export default function GestorMateriales({
   claseId,
@@ -23,6 +31,7 @@ export default function GestorMateriales({
   const [progreso, setProgreso] = useState(0)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [porBorrar, setPorBorrar] = useState<string | null>(null)
 
   const crear = async (cuerpo: Record<string, unknown>) => {
     const respuesta = await fetch('/api/admin/material', {
@@ -101,6 +110,7 @@ export default function GestorMateriales({
 
   const borrar = async (id: string) => {
     setError(null)
+    setPorBorrar(null)
     try {
       const respuesta = await fetch('/api/admin/material', {
         method: 'DELETE',
@@ -119,39 +129,65 @@ export default function GestorMateriales({
   }
 
   return (
-    <div className="materiales">
-      <h2 className="admin-subtitulo">Material de la clase</h2>
+    <section className="clase-material" aria-labelledby="material-clase">
+      <h2 id="material-clase">Lo que verá el estudiante</h2>
 
       {materiales.length === 0 ? (
-        <p className="admin-vacio">Todavía no hay nada cargado en esta clase.</p>
+        <p className="fichas-vacio">
+          Todavía no hay nada cargado. Empieza por el video de la clase o sube la guía en PDF.
+        </p>
       ) : (
-        <ul className="material-lista">
-          {materiales.map((material) => (
-            <li key={material.id}>
-              <span className={`material-tipo es-${material.tipo}`}>
-                {ETIQUETA_MATERIAL[material.tipo]}
-              </span>
-              <span className="material-datos">
+        <ul className="fichas-material">
+          {materiales.map((material) => {
+            const Icono = ICONO[material.tipo] ?? FileText
+            return (
+              <li key={material.id}>
+                <span className="ficha-icono">
+                  <Icono size={24} aria-hidden />
+                </span>
                 <strong>{material.titulo}</strong>
                 <small>
-                  {material.proveedor === 'externo'
-                    ? material.url_externa
-                    : [material.mime_type, material.bytes ? formatBytes(material.bytes) : null]
-                        .filter(Boolean)
-                        .join(' · ')}
+                  {ETIQUETA_MATERIAL[material.tipo]}
+                  {material.proveedor !== 'externo' && material.bytes
+                    ? `, ${formatBytes(material.bytes)}`
+                    : ''}
                 </small>
-              </span>
-              <button className="boton-icono" title="Quitar" onClick={() => borrar(material.id)}>
-                <Trash2 size={15} />
-              </button>
-            </li>
-          ))}
+                {material.url_externa && (
+                  <small className="ficha-url" title={material.url_externa}>
+                    {material.url_externa}
+                  </small>
+                )}
+                {porBorrar === material.id ? (
+                  <div className="ficha-borrar">
+                    <button type="button" className="promo-boton es-urgente" onClick={() => borrar(material.id)}>
+                      Sí, quitar
+                    </button>
+                    <button type="button" className="promo-boton" onClick={() => setPorBorrar(null)}>
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="ficha-borrar">
+                    <button
+                      type="button"
+                      className="promo-boton"
+                      aria-label={`Quitar ${material.titulo}`}
+                      onClick={() => setPorBorrar(material.id)}
+                    >
+                      <Trash2 size={15} aria-hidden /> Quitar
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
 
-      <div className="material-nuevo">
-        <label>
-          Nombre del material <span className="admin-opcional">opcional</span>
+      <h3>Agregar contenido</h3>
+      <div className="carga">
+        <label className="carga-nombre">
+          Nombre del material (opcional)
           <input
             value={titulo}
             disabled={ocupado}
@@ -160,13 +196,13 @@ export default function GestorMateriales({
           />
         </label>
 
-        <div className="material-vias">
-          <div className="material-via">
-            <h3>Subir un archivo</h3>
-            <p>
-              PDF, audio, imágenes y videos de hasta {MAX_MATERIAL_BYTES / 1024 / 1024} MB, que es
-              el techo del plan gratuito de Supabase.
-            </p>
+        <div className="carga-vias">
+          <div className="carga-via">
+            <span className="ficha-icono">
+              <Upload size={24} aria-hidden />
+            </span>
+            <h4>Subir un archivo</h4>
+            <p>PDF, audio, imágenes y videos de hasta {MAX_MATERIAL_BYTES / 1024 / 1024} MB.</p>
             <input
               ref={inputArchivo}
               type="file"
@@ -175,29 +211,40 @@ export default function GestorMateriales({
               onChange={subirArchivo}
             />
             <button
-              className="boton-primario"
+              type="button"
+              className="promo-boton es-urgente"
               disabled={ocupado}
               onClick={() => inputArchivo.current?.click()}
             >
-              <Upload size={15} /> {ocupado && progreso > 0 ? `Subiendo ${progreso}%` : 'Elegir archivo'}
+              {ocupado && progreso > 0 ? `Subiendo ${progreso}%` : 'Elegir archivo'}
             </button>
           </div>
 
-          <div className="material-via">
-            <h3>Pegar un enlace</h3>
+          <div className="carga-via">
+            <span className="ficha-icono">
+              <Play size={24} aria-hidden />
+            </span>
+            <h4>Pegar el video</h4>
             <p>
-              Para el video de la clase: súbelo a YouTube (como <em>no listado</em>) o a Vimeo y
-              pega aquí la dirección. Se verá dentro del aula.
+              Súbelo a YouTube como <em>no listado</em> o a Vimeo, y pega aquí la dirección. Se verá
+              dentro del aula.
             </p>
-            <div className="material-enlace-fila">
+            <div className="carga-enlace">
               <input
                 value={enlace}
                 disabled={ocupado}
+                aria-label="Dirección del video"
+                type="url"
                 placeholder="https://youtu.be/..."
                 onChange={(e) => setEnlace(e.target.value)}
               />
-              <button className="boton-suave" disabled={ocupado || !enlace.trim()} onClick={agregarEnlace}>
-                <Link2 size={15} /> Añadir
+              <button
+                type="button"
+                className="promo-boton es-urgente"
+                disabled={ocupado || !enlace.trim()}
+                onClick={agregarEnlace}
+              >
+                Agregar video
               </button>
             </div>
           </div>
@@ -209,8 +256,12 @@ export default function GestorMateriales({
           </div>
         )}
 
-        {error && <p className="form-error">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
-    </div>
+    </section>
   )
 }

@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ChevronLeft, IdCard, Mail, MessageCircle, Phone } from 'lucide-react'
-import { getFichaEstudiante } from '@/lib/queries'
+import { getFichaEstudiante, getModulosParaAbrir } from '@/lib/queries'
 import { UUID } from '@/lib/admin-storage'
 import { ETIQUETA_INSCRIPCION, formatearPesos } from '@/lib/inscripciones'
+import { numeroWhatsapp } from '@/lib/telefono'
+import EnviarAcceso from '@/components/admin/enviar-acceso'
 import AdminHeader from '@/components/admin/admin-header'
 import { DecisionMatricula, ModuloDeFicha } from '@/components/admin/ficha-acciones'
 
@@ -24,26 +26,25 @@ function fecha(iso: string | null) {
   }).format(new Date(iso))
 }
 
-const ETIQUETA_PAGO = { pendiente: 'En revisión', aprobado: 'Aprobado', rechazado: 'Rechazado' }
-
-/** El número en formato de WhatsApp: solo dígitos, con 57 si es un celular colombiano. */
-function whatsapp(telefono: string | null) {
-  if (!telefono) return null
-  const digitos = telefono.replace(/\D/g, '')
-  if (digitos.length === 10 && digitos.startsWith('3')) return `57${digitos}`
-  return digitos.length >= 10 ? digitos : null
+const NOMBRE_ESCUELA: Record<string, string> = {
+  lideres: 'Líderes',
+  predicadores: 'Predicadores',
+  'lideres-celula': 'Líderes de Célula',
+  alcance: 'Alcance',
 }
+
+const ETIQUETA_PAGO = { pendiente: 'En revisión', aprobado: 'Aprobado', rechazado: 'Rechazado' }
 
 export default async function FichaEstudiantePage({ params }: Props) {
   const { id } = await params
   if (!UUID.test(id)) notFound()
 
-  const ficha = await getFichaEstudiante(id)
+  const [ficha, paraAbrir] = await Promise.all([getFichaEstudiante(id), getModulosParaAbrir()])
   if (!ficha) notFound()
 
   const { usuario, inscripciones, modulos, pagos } = ficha
   const nombre = `${usuario.nombre} ${usuario.apellido}`.trim()
-  const wa = whatsapp(usuario.telefono)
+  const wa = numeroWhatsapp(usuario.telefono)
 
   return (
     <>
@@ -84,6 +85,11 @@ export default async function FichaEstudiantePage({ params }: Props) {
                 </li>
               )}
             </ul>
+            {usuario.rol === 'estudiante' && usuario.activo && (
+              <div className="ficha-acceso">
+                <EnviarAcceso usuarioId={usuario.id} telefono={usuario.telefono} etiqueta="Enviar enlace de contraseña" />
+              </div>
+            )}
           </div>
           <dl className="ficha-perfil-meta">
             <div>
@@ -100,6 +106,19 @@ export default async function FichaEstudiantePage({ params }: Props) {
             </div>
           </dl>
         </section>
+
+        {usuario.formulario && (
+          <section className="ficha-formulario">
+            <h3>Lo que respondió en el formulario</h3>
+            <dl>
+              <div><dt>Escuelas que pidió</dt><dd>{usuario.formulario.escuelas.map((s) => NOMBRE_ESCUELA[s] ?? s).join(', ')}</dd></div>
+              <div><dt>Pago, revisión del 11 de diciembre</dt><dd>{usuario.formulario.pago}</dd></div>
+              <div><dt>Congregación</dt><dd>{usuario.formulario.congregacion ?? 'No respondió'}</dd></div>
+              <div><dt>Autorización pastoral</dt><dd>{usuario.formulario.autorizacion ?? 'No respondió'}</dd></div>
+              <div><dt>País</dt><dd>{usuario.formulario.pais}</dd></div>
+            </dl>
+          </section>
+        )}
 
         {inscripciones.length === 0 && (
           <p className="admin-vacio">Esta persona creó su cuenta pero todavía no se ha inscrito a ninguna escuela.</p>
@@ -131,7 +150,7 @@ export default async function FichaEstudiantePage({ params }: Props) {
 
               <div className="ficha-matricula">
                 <div>
-                  <p className="ficha-eyebrow">Matrícula</p>
+                  <p className="ficha-eyebrow">{inscripcion.matricula?.concepto.startsWith('Clase') ? inscripcion.matricula.concepto : 'Matrícula'}</p>
                   {inscripcion.matricula ? (
                     <p className="ficha-matricula-datos">
                       <strong>
@@ -159,6 +178,7 @@ export default async function FichaEstudiantePage({ params }: Props) {
                 <DecisionMatricula
                   inscripcionId={inscripcion.id}
                   estado={inscripcion.estado}
+                  modulos={paraAbrir.filter((m) => m.escuela_slug === inscripcion.escuela_slug)}
                   pagoId={inscripcion.matricula?.tieneComprobante ? inscripcion.matricula.id : null}
                 />
               </div>
@@ -181,7 +201,12 @@ export default async function FichaEstudiantePage({ params }: Props) {
 
                   <ol className="ficha-modulos">
                     {suyos.map((modulo) => (
-                      <ModuloDeFicha key={modulo.id} usuarioId={usuario.id} modulo={modulo} />
+                      <ModuloDeFicha
+                        key={modulo.id}
+                        usuarioId={usuario.id}
+                        modulo={modulo}
+                        paraAbrir={paraAbrir.find((m) => m.id === modulo.id)}
+                      />
                     ))}
                   </ol>
                 </>

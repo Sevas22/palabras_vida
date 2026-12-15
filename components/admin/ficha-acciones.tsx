@@ -4,7 +4,14 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Banknote, Check, ExternalLink, LockOpen, X } from 'lucide-react'
 import type { EstadoInscripcion } from '@/lib/inscripciones'
-import type { Modulo } from '@/lib/catalogo'
+import type { Modulo, ModuloParaAbrir } from '@/lib/catalogo'
+import ElegirApertura, {
+  aperturaInicial,
+  ChipsDeClases,
+  cuerpoDeApertura,
+  faltaElegir,
+  textoAprobar,
+} from './elegir-apertura'
 import { ETIQUETA_MODULO } from '@/lib/progreso'
 
 /** Una llamada al panel con su estado de ocupado y su error, sin repetirlo en cada botón. */
@@ -83,17 +90,24 @@ function Rechazo({
 export function DecisionMatricula({
   inscripcionId,
   estado,
+  modulos,
   pagoId,
 }: {
   inscripcionId: string
   estado: EstadoInscripcion
+  modulos: ModuloParaAbrir[]
   pagoId: string | null
 }) {
   const { ocupado, error, correr } = useAccion()
   const [rechazando, setRechazando] = useState(false)
+  const [apertura, setApertura] = useState(() => aperturaInicial(modulos))
 
   const decidir = (nuevo: EstadoInscripcion, motivo?: string) =>
-    correr(`/api/admin/inscripcion/${inscripcionId}`, 'PATCH', { estado: nuevo, motivo }).then(
+    correr(`/api/admin/inscripcion/${inscripcionId}`, 'PATCH', {
+      estado: nuevo,
+      motivo,
+      ...(nuevo === 'aprobada' && cuerpoDeApertura(apertura)),
+    }).then(
       (ok) => ok && setRechazando(false),
     )
 
@@ -103,6 +117,10 @@ export function DecisionMatricula({
         <a className="preview-button" href={`/api/admin/comprobante/${pagoId}`} target="_blank" rel="noreferrer">
           Ver comprobante <ExternalLink size={14} />
         </a>
+      )}
+
+      {estado !== 'aprobada' && !rechazando && (
+        <ElegirApertura modulos={modulos} valor={apertura} ocupado={ocupado} onCambiar={setApertura} />
       )}
 
       {rechazando ? (
@@ -115,8 +133,12 @@ export function DecisionMatricula({
       ) : (
         <div className="ficha-botones">
           {estado !== 'aprobada' && (
-            <button className="boton-primario" disabled={ocupado} onClick={() => decidir('aprobada')}>
-              <Check size={15} /> {ocupado ? 'Guardando...' : 'Aprobar y abrir el aula'}
+            <button
+              className="boton-primario"
+              disabled={ocupado || faltaElegir(apertura)}
+              onClick={() => decidir('aprobada')}
+            >
+              <Check size={15} /> {ocupado ? 'Guardando...' : textoAprobar(apertura, modulos)}
             </button>
           )}
           {estado !== 'rechazada' && (
@@ -133,9 +155,17 @@ export function DecisionMatricula({
 
 // ─────────────────────────────────────────────────────────────────────────
 
-export function ModuloDeFicha({ usuarioId, modulo }: { usuarioId: string; modulo: Modulo }) {
+export function ModuloDeFicha({
+  usuarioId,
+  modulo,
+  paraAbrir,
+}: {
+  usuarioId: string
+  modulo: Modulo
+  paraAbrir?: ModuloParaAbrir
+}) {
   const { ocupado, error, aviso, correr } = useAccion()
-  const [modo, setModo] = useState<'nada' | 'rechazo' | 'manual'>('nada')
+  const [modo, setModo] = useState<'nada' | 'rechazo' | 'manual' | 'clases'>('nada')
   const [metodo, setMetodo] = useState('Efectivo')
   const [monto, setMonto] = useState(String(modulo.precio_cop))
 
@@ -143,6 +173,37 @@ export function ModuloDeFicha({ usuarioId, modulo }: { usuarioId: string; modulo
   const pago = modulo.ultimoPago
   const total = modulo.totalClases ?? 0
   const hechas = modulo.completadas ?? 0
+
+  const [elegidas, setElegidas] = useState<string[]>([])
+  const sueltas = modulo.clasesSueltas ?? []
+  const abiertas = (paraAbrir?.clases ?? []).filter((c) => sueltas.includes(c.id))
+  const cerradas = (paraAbrir?.clases ?? []).filter((c) => !sueltas.includes(c.id))
+  const sePuedeAbrir = (estado === 'bloqueado' || estado === 'por_clases') && modo === 'nada'
+
+  /** Al marcar clases, el valor se llena solo con su precio. */
+  const elegir = (ids: string[]) => {
+    setElegidas(ids)
+    setMonto(String(cerradas.filter((c) => ids.includes(c.id)).reduce((s, c) => s + c.precio_cop, 0)))
+  }
+
+  const abrirClases = async () => {
+    const ok = await correr('/api/admin/clases', 'POST', {
+      usuarioId,
+      clases: elegidas,
+      metodo,
+      montoCop: monto ? Number(monto) : 0,
+    })
+    if (!ok) return
+    setModo('nada')
+    setElegidas([])
+  }
+
+  const cerrarClase = (id: string, numero: number) => {
+    const seguro = window.confirm(
+      `¿Cerrar la clase ${numero}? La persona dejará de verla. El pago queda en el historial.`,
+    )
+    if (seguro) void correr('/api/admin/clases', 'DELETE', { usuarioId, claseId: id })
+  }
 
   const decidirPago = (nuevo: 'aprobado' | 'rechazado', nota?: string) =>
     correr(`/api/admin/pago/${pago!.id}`, 'PATCH', { estado: nuevo, nota }).then((ok) => ok && setModo('nada'))
@@ -197,7 +258,10 @@ export function ModuloDeFicha({ usuarioId, modulo }: { usuarioId: string; modulo
 
         {(estado === 'por_pagar' || estado === 'pago_rechazado' || estado === 'en_curso') &&
           modo === 'nada' && (
-            <button className="boton-suave" disabled={ocupado} onClick={() => setModo('manual')}>
+            <button className="boton-suave" disabled={ocupado} onClick={() => {
+                setMonto(String(modulo.precio_cop))
+                setModo('manual')
+              }}>
               <Banknote size={15} /> Registrar pago recibido
             </button>
           )}
@@ -244,16 +308,84 @@ export function ModuloDeFicha({ usuarioId, modulo }: { usuarioId: string; modulo
           </div>
         )}
 
-        {estado === 'bloqueado' && (
+        {modo === 'clases' && paraAbrir && (
+          <div className="ficha-manual">
+            <ChipsDeClases
+              modulo={{ ...paraAbrir, clases: cerradas }}
+              elegidas={elegidas}
+              ocupado={ocupado}
+              onCambiar={elegir}
+            />
+            <label>
+              Cómo pagó
+              <select value={metodo} onChange={(e) => setMetodo(e.target.value)} disabled={ocupado}>
+                <option>Efectivo</option>
+                <option>Transferencia</option>
+                <option>Nequi</option>
+                <option>Beca</option>
+              </select>
+            </label>
+            <label>
+              Valor
+              <input
+                inputMode="numeric"
+                value={monto}
+                disabled={ocupado}
+                onChange={(e) => setMonto(e.target.value.replace(/[^\d]/g, ''))}
+              />
+            </label>
+            <div className="ficha-botones">
+              <button className="boton-primario" disabled={ocupado || elegidas.length === 0} onClick={abrirClases}>
+                <Check size={15} /> {ocupado ? 'Guardando...' : 'Registrar pago y abrir'}
+              </button>
+              <button className="boton-suave" disabled={ocupado} onClick={() => setModo('nada')}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+
+        {sePuedeAbrir && cerradas.length > 0 && (
+          <button
+            className="boton-suave"
+            disabled={ocupado}
+            onClick={() => {
+              elegir([])
+              setModo('clases')
+            }}
+          >
+            <LockOpen size={15} /> Abrir solo unas clases
+          </button>
+        )}
+
+        {sePuedeAbrir && (
           <button
             className="boton-suave"
             disabled={ocupado}
             onClick={() => correr('/api/admin/acceso', 'POST', { usuarioId, moduloId: modulo.id })}
           >
-            <LockOpen size={15} /> {ocupado ? 'Abriendo...' : 'Abrir este módulo a mano'}
+            <LockOpen size={15} /> {ocupado ? 'Abriendo...' : 'Abrir módulo completo'}
           </button>
         )}
       </div>
+
+      {abiertas.length > 0 && (
+        <p className="ficha-sueltas">
+          Clases pagadas por separado:
+          {abiertas.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              disabled={ocupado}
+              aria-label={`Cerrar la clase ${c.numero}`}
+              title="Cerrar esta clase"
+              onClick={() => cerrarClase(c.id, c.numero)}
+            >
+              Clase {c.numero} <X size={12} />
+            </button>
+          ))}
+        </p>
+      )}
 
       {estado === 'pago_rechazado' && pago?.nota && <p className="ficha-motivo">Último rechazo: {pago.nota}</p>}
       {aviso && <p className="admin-alerta">{aviso}</p>}

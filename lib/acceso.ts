@@ -1,6 +1,6 @@
 import 'server-only'
 import { db } from '@/lib/db'
-import { urlFirmada } from '@/lib/admin-storage'
+import { urlFirmada, UUID } from '@/lib/admin-storage'
 import { BUCKET_CURSO } from '@/lib/storage'
 import { aperturaDeClase, toClase, type Clase, type Material } from '@/lib/catalogo'
 
@@ -193,4 +193,52 @@ export async function primerModuloDe(escuelaId: string): Promise<string | null> 
     console.error('[acceso] no se pudo leer el primer módulo:', (error as Error).message)
     return null
   }
+}
+
+export type ClaseParaAbrir = {
+  id: string
+  numero: number
+  precio_cop: number
+  modulo_numero: number
+  escuela_id: string
+  visible: boolean
+}
+
+/**
+ * Las clases que pidió abrir el encargado, o null si la lista no sirve: vacía,
+ * con algo que no existe, o mezclando escuelas.
+ */
+export async function clasesDeUnaEscuela(ids: unknown): Promise<ClaseParaAbrir[] | null> {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 60) return null
+  if (!ids.every((id) => typeof id === 'string' && UUID.test(id))) return null
+  const unicos = [...new Set((ids as string[]).map((id) => id.toLowerCase()))]
+
+  const filas = await db()`
+    select c.id, c.numero, c.precio_cop, (c.publicada and m.publicado) as visible,
+      m.numero as modulo_numero, m.escuela_id
+    from clases c
+    join modulos m on m.id = c.modulo_id
+    where c.id = any(${unicos}::uuid[])
+    order by m.numero, c.numero
+  `
+  if (filas.length !== unicos.length) return null
+  if (new Set(filas.map((f) => f.escuela_id)).size !== 1) return null
+
+  return filas.map((f) => ({
+    id: f.id as string,
+    numero: Number(f.numero),
+    precio_cop: Number(f.precio_cop ?? 0),
+    modulo_numero: Number(f.modulo_numero),
+    escuela_id: f.escuela_id as string,
+    visible: Boolean(f.visible),
+  }))
+}
+
+/** "Clases 1, 2 del módulo 3", para el historial de pagos. */
+export function nombreDeClases(clases: ClaseParaAbrir[]) {
+  const porModulo = new Map<number, number[]>()
+  for (const c of clases) porModulo.set(c.modulo_numero, [...(porModulo.get(c.modulo_numero) ?? []), c.numero])
+  return [...porModulo]
+    .map(([modulo, n]) => `${n.length === 1 ? 'Clase' : 'Clases'} ${n.join(', ')} del módulo ${modulo}`)
+    .join('; ')
 }

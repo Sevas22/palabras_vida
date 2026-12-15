@@ -57,6 +57,8 @@ export type DatosNuevoUsuario = {
   telefono?: string | null
   documento?: string | null
   password: string
+  /** Autorizó el tratamiento de sus datos en este mismo paso. */
+  aceptaDatos?: boolean
   rol?: Rol
 }
 
@@ -68,7 +70,7 @@ export function esEmailDuplicado(error: unknown) {
 
 export async function crearUsuario(datos: DatosNuevoUsuario): Promise<Usuario> {
   const filas = await db()`
-    insert into usuarios (nombre, apellido, email, telefono, documento, password_hash, rol)
+    insert into usuarios (nombre, apellido, email, telefono, documento, password_hash, rol, acepta_datos_en)
     values (
       ${datos.nombre.trim()},
       ${datos.apellido?.trim() ?? ''},
@@ -76,7 +78,8 @@ export async function crearUsuario(datos: DatosNuevoUsuario): Promise<Usuario> {
       ${datos.telefono?.trim() || null},
       ${datos.documento?.trim() || null},
       ${await cifrarPassword(datos.password)},
-      ${datos.rol ?? 'estudiante'}
+      ${datos.rol ?? 'estudiante'},
+      ${datos.aceptaDatos ? new Date().toISOString() : null}
     )
     returning id, nombre, apellido, email, telefono, documento, rol, activo, ultimo_acceso, created_at
   `
@@ -105,6 +108,13 @@ export async function autenticar(email: string, password: string) {
   if (!usuario.activo) return null
 
   return usuario
+}
+
+/** Escuelas (slug) que la persona pidió en el formulario de Google, si vino de ahí. */
+export async function escuelasPedidas(usuarioId: string): Promise<string[]> {
+  const filas = await db()`select formulario->'escuelas' as escuelas from usuarios where id = ${usuarioId}::uuid`
+  const escuelas = filas[0]?.escuelas
+  return Array.isArray(escuelas) ? (escuelas as string[]) : []
 }
 
 export async function registrarAcceso(usuarioId: string) {

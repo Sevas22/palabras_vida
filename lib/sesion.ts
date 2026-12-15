@@ -37,14 +37,14 @@ export type UsuarioSesion = {
 
 const codificador = new TextEncoder()
 
-async function hashDelToken(token: string) {
+export async function hashDelToken(token: string) {
   const bits = await crypto.subtle.digest('SHA-256', codificador.encode(token))
   let binario = ''
   for (const byte of new Uint8Array(bits)) binario += String.fromCharCode(byte)
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-function tokenNuevo() {
+export function tokenNuevo() {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
   let binario = ''
   for (const byte of bytes) binario += String.fromCharCode(byte)

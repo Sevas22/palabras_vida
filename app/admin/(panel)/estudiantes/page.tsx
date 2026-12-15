@@ -1,5 +1,7 @@
 import { CheckCircle2 } from 'lucide-react'
-import { getBandejaInscripciones, getEstudiantes, getPagosDeModulos } from '@/lib/queries'
+import { getBandejaInscripciones, getEstudiantes, getModulosParaAbrir, getPagosDeModulos } from '@/lib/queries'
+import { getAccesosPendientes } from '@/lib/enlaces'
+import AccesosPendientes from '@/components/admin/accesos-pendientes'
 import AdminHeader from '@/components/admin/admin-header'
 import BandaForma from '@/components/admin/banda-forma'
 import BandejaInscripciones from '@/components/admin/bandeja-inscripciones'
@@ -17,18 +19,22 @@ export const dynamic = 'force-dynamic'
  * de donde se abre la ficha de cada estudiante.
  */
 export default async function EstudiantesPage() {
-  const [{ items, error }, bandeja, pagos] = await Promise.all([
+  const [{ items, error }, bandeja, pagos, accesos, modulos] = await Promise.all([
     getEstudiantes(),
     getBandejaInscripciones(),
     getPagosDeModulos(),
+    getAccesosPendientes(),
+    getModulosParaAbrir(),
   ])
 
   const matriculas = bandeja.items.filter((i) => i.estado === 'pendiente')
   const pendientes = matriculas.length + pagos.length
 
+  const personas = new Set(matriculas.map((i) => i.usuario_id)).size
+
   const activos = items.filter((e) => e.escuelas.some((s) => s.estado === 'aprobada')).length
   const clases = items.reduce((suma, e) => suma + e.clasesHechas, 0)
-  const problema = error ?? bandeja.error
+  const problema = error ?? bandeja.error ?? accesos.error
 
   return (
     <>
@@ -75,12 +81,18 @@ export default async function EstudiantesPage() {
               {matriculas.length > 0 && (
                 <>
                   <h3 className="est-bandeja-sub">Matrículas nuevas</h3>
-                  <BandejaInscripciones items={matriculas} soloPendientes />
+                  <p className="revision-intro">
+                    {personas} {personas === 1 ? 'persona espera' : 'personas esperan'} respuesta. Toca una
+                    escuela para revisar el pago y decidir qué le abres.
+                  </p>
+                  <BandejaInscripciones items={matriculas} modulos={modulos} />
                 </>
               )}
             </>
           )}
         </section>
+
+        <AccesosPendientes items={accesos.items} />
 
         <h2 className="admin-subtitulo">Todos los estudiantes</h2>
         <ListaEstudiantes items={items} />

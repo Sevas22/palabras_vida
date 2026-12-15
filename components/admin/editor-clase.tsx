@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, TriangleAlert } from 'lucide-react'
 import type { Clase } from '@/lib/catalogo'
 
-export default function EditorClase({ clase }: { clase: Clase }) {
+export default function EditorClase({ clase, vacia }: { clase: Clase; vacia: boolean }) {
   const router = useRouter()
 
   const [titulo, setTitulo] = useState(clase.titulo)
@@ -44,8 +44,9 @@ export default function EditorClase({ clase }: { clase: Clase }) {
   }
 
   return (
-    <div className="clase-editor escuela-panel">
-      <div className="clase-editor-campos">
+    <section className="clase-datos" aria-labelledby="datos-clase">
+      <h2 id="datos-clase">Datos de la clase</h2>
+      <div className="cohorte-form">
         <label>
           Título de la clase
           <input value={titulo} disabled={ocupado} onChange={(e) => setTitulo(e.target.value)} />
@@ -72,7 +73,7 @@ export default function EditorClase({ clase }: { clase: Clase }) {
             />
           </label>
           <label>
-            O una fecha fija <span className="admin-opcional">opcional</span>
+            Fecha fija (opcional)
             <input
               type="date"
               value={abreEn}
@@ -82,18 +83,33 @@ export default function EditorClase({ clase }: { clase: Clase }) {
           </label>
         </div>
 
-        <p className="admin-ayuda">
-          Por defecto la clase se abre contando semanas desde que cada persona paga el módulo: la
-          semana 1 es el mismo día, la 2 a los siete días. Si pones una fecha fija, manda esa y
-          todo el grupo la ve el mismo día.
-        </p>
+        <details className="promo-ayuda">
+          <summary>¿Cuándo se abre la clase?</summary>
+          <p>
+            Cuenta semanas desde que cada persona entra al módulo: la semana 1 es el mismo día, la 2
+            a los siete días. Si pones una fecha fija, manda esa y todo el grupo la ve el mismo día.
+          </p>
+        </details>
+
+        {vacia && (
+          <p className="promo-pago es-falta">
+            <TriangleAlert size={17} aria-hidden />
+            <span>
+              <strong>Esta clase no tiene contenido</strong>
+              {clase.publicada
+                ? 'Está publicada: el estudiante entra y la ve vacía.'
+                : 'Carga algo antes de publicarla.'}
+            </span>
+          </p>
+        )}
 
         {error && <p className="form-error">{error}</p>}
         {guardado && !error && <p className="admin-guardado">Guardado.</p>}
 
-        <div className="cohorte-acciones">
+        <div className="clase-datos-acciones">
           <button
-            className="boton-primario"
+            type="button"
+            className="promo-boton es-urgente"
             disabled={ocupado}
             onClick={() =>
               enviar({
@@ -104,11 +120,12 @@ export default function EditorClase({ clase }: { clase: Clase }) {
               })
             }
           >
-            {ocupado ? 'Guardando...' : 'Guardar'}
+            {ocupado ? 'Guardando...' : 'Guardar datos'}
           </button>
 
           <button
-            className={clase.publicada ? 'boton-suave' : 'boton-primario'}
+            type="button"
+            className="promo-boton"
             disabled={ocupado}
             onClick={() => enviar({ publicada: !clase.publicada })}
           >
@@ -117,6 +134,6 @@ export default function EditorClase({ clase }: { clase: Clase }) {
           </button>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

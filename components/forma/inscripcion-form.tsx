@@ -14,6 +14,8 @@ type Props = {
   cohortes: Cohorte[]
   /** Cohortes que esta persona ya solicitó: no se pueden volver a pedir. */
   yaSolicitadas: string[]
+  /** La que pidió en el formulario previo: llega ya marcada. */
+  sugerida?: string
 }
 
 type CuponAplicado = { codigo: string; descuentoPct: number; cohorteId: string; escuelaNombre: string }
@@ -23,10 +25,14 @@ function sePuedeVerEnPantalla(mime: string) {
   return mime.startsWith('image/') && !mime.includes('heic') && !mime.includes('heif')
 }
 
-export default function InscripcionForm({ cohortes, yaSolicitadas }: Props) {
+export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: Props) {
   const disponibles = cohortes.filter((c) => !yaSolicitadas.includes(c.id) && c.hayCupo)
 
-  const [cohorteId, setCohorteId] = useState(disponibles.length === 1 ? disponibles[0].id : '')
+  const [cohorteId, setCohorteId] = useState(
+    disponibles.length === 1
+      ? disponibles[0].id
+      : (disponibles.find((c) => c.id === sugerida)?.id ?? ''),
+  )
   const [archivo, setArchivo] = useState<File | null>(null)
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null)
   const [monto, setMonto] = useState('')

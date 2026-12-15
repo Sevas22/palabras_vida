@@ -65,6 +65,8 @@ export type Clase = ClaseRow & {
   materiales?: Material[]
   /** Cuántos materiales tiene, para pintar la ficha sin traérselos. */
   materiales_n?: number
+  /** La pagó por separado: se abre ya, sin esperar su semana. */
+  suelta?: boolean
   /** La persona ya la marcó como vista. */
   completada?: boolean
 }
@@ -94,6 +96,8 @@ export type Modulo = ModuloRow & {
   pagoPendiente?: boolean
   /** Clases del módulo, publicadas o no. Terminarlo es completarlas todas. */
   totalClases?: number
+  /** Ids de las clases pagadas por separado. */
+  clasesSueltas?: string[]
   /** Cuántas ha marcado como vistas. */
   completadas?: number
   /** El pago más reciente de este módulo. */
@@ -102,6 +106,14 @@ export type Modulo = ModuloRow & {
   estado?: EstadoModulo
   /** Cuántas personas lo tienen abierto. Solo para el panel. */
   alumnos_n?: number
+}
+
+/** Un módulo con sus clases, publicadas o no, para que el panel elija qué abrir. */
+export type ModuloParaAbrir = {
+  id: string
+  numero: number
+  escuela_slug: string
+  clases: { id: string; numero: number; titulo: string; precio_cop: number }[]
 }
 
 function toIso(valor: unknown): string | null {
@@ -195,7 +207,7 @@ export function marcarClases(modulo: Modulo, ahora: Date = new Date()): Modulo {
   return {
     ...modulo,
     clases: (modulo.clases ?? []).map((clase) => {
-      const estado = estadoDeClase(clase, desde, ahora)
+      const estado = clase.suelta ? 'abierta' : estadoDeClase(clase, desde, ahora)
       return {
         ...clase,
         estado,

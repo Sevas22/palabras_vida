@@ -1,4 +1,5 @@
 import 'server-only'
+import type { ModuloParaAbrir } from '@/lib/catalogo'
 import { db } from '@/lib/db'
 import { toContentItem, type ContentItem, type ContentKind } from '@/lib/content'
 import { toEventItem, type EventItem } from '@/lib/events'
@@ -488,10 +489,10 @@ export async function getBandejaInscripciones(
         order by
           case when i.estado = 'pendiente' then 0 else 1 end,
           i.created_at desc
-        limit 200
+        limit 1000
       `,
       sql`
-        select p.* from pagos p order by p.created_at desc limit 500
+        select p.* from pagos p order by p.created_at desc limit 3000
       `,
       sql`select count(*) as n from inscripciones where estado = 'pendiente'`,
     ])
@@ -628,9 +629,10 @@ export async function getModulosParaUsuario(usuarioId: string): Promise<Modulo[]
         select modulo_id, count(*) as n from clases group by modulo_id
       `,
       sql`
-        select modulo_id, clase_id, created_at
-        from accesos
-        where usuario_id = ${usuarioId}::uuid
+        select a.modulo_id, a.clase_id, a.created_at, c.modulo_id as modulo_de_clase
+        from accesos a
+        left join clases c on c.id = a.clase_id
+        where a.usuario_id = ${usuarioId}::uuid
       `,
       sql`
         select clase_id from progreso_clases where usuario_id = ${usuarioId}::uuid
@@ -649,9 +651,21 @@ export async function getModulosParaUsuario(usuarioId: string): Promise<Modulo[]
 
     const vistas = new Set(hechas.map((fila) => fila.clase_id as string))
 
+    const sueltasDe = new Map<string, string[]>()
+    for (const fila of accesos) {
+      if (!fila.clase_id) continue
+      const modulo = fila.modulo_de_clase as string
+      sueltasDe.set(modulo, [...(sueltasDe.get(modulo) ?? []), fila.clase_id as string])
+    }
+    const sueltas = new Set([...sueltasDe.values()].flat())
+
     const porModulo = new Map<string, Clase[]>()
     for (const fila of clases) {
-      const clase = { ...toClase(fila), completada: vistas.has(fila.id as string) }
+      const clase = {
+        ...toClase(fila),
+        completada: vistas.has(fila.id as string),
+        suelta: sueltas.has(fila.id as string),
+      }
       porModulo.set(clase.modulo_id, [...(porModulo.get(clase.modulo_id) ?? []), clase])
     }
 
@@ -694,6 +708,7 @@ export async function getModulosParaUsuario(usuarioId: string): Promise<Modulo[]
       const totalClases = totalDe.get(modulo.id) ?? 0
       const completadas = completadasDe.get(modulo.id) ?? 0
       const ultimoPago = pagoDe.get(modulo.id) ?? null
+      const clasesSueltas = sueltasDe.get(modulo.id) ?? []
 
       return {
         ...modulo,
@@ -703,12 +718,48 @@ export async function getModulosParaUsuario(usuarioId: string): Promise<Modulo[]
         pagoPendiente: ultimoPago?.estado === 'pendiente',
         totalClases,
         completadas,
+        clasesSueltas,
         ultimoPago,
-        estado: estadoDeModulo({ tieneAcceso, totalClases, completadas, ultimoPago }),
+        estado: estadoDeModulo({
+          tieneAcceso,
+          totalClases,
+          completadas,
+          clasesSueltas: clasesSueltas.length,
+          ultimoPago,
+        }),
       }
     })
   } catch (error) {
     console.error('[queries] no se pudo leer el aula:', (error as Error).message)
+    return []
+  }
+}
+
+/** Todos los módulos con sus clases, para que el encargado elija qué abrir. */
+export async function getModulosParaAbrir(): Promise<ModuloParaAbrir[]> {
+  try {
+    const filas = await db()`
+      select m.id, m.numero, e.slug,
+        coalesce(
+          json_agg(json_build_object(
+            'id', c.id, 'numero', c.numero, 'titulo', c.titulo, 'precio_cop', c.precio_cop
+          ) order by c.numero) filter (where c.id is not null),
+          '[]'
+        ) as clases
+      from modulos m
+      join escuelas e on e.id = m.escuela_id
+      left join clases c on c.modulo_id = m.id
+      group by m.id, m.numero, e.slug, e.orden
+      order by e.orden, m.numero
+    `
+    return filas.map((f) => ({
+      id: f.id as string,
+      numero: Number(f.numero),
+      escuela_slug: f.slug as string,
+      clases: f.clases as ModuloParaAbrir['clases'],
+    }))
+  } catch (error) {
+    console.error('[queries] no se pudieron leer los módulos para abrir:', (error as Error).message)
     return []
   }
 }
@@ -769,7 +820,9 @@ export async function getCatalogoAdmin(): Promise<CatalogoAdmin> {
           e.nombre as escuela_nombre,
           e.slug   as escuela_slug,
           e.color  as escuela_color,
-          (select count(*) from accesos a where a.modulo_id = m.id) as alumnos_n
+          (select count(distinct a.usuario_id) from accesos a
+            left join clases ca on ca.id = a.clase_id
+            where a.modulo_id = m.id or ca.modulo_id = m.id) as alumnos_n
         from modulos m
         join escuelas e on e.id = m.escuela_id
         order by e.orden, m.numero
@@ -821,8 +874,22 @@ export async function getClaseAdmin(claseId: string) {
 
     if (rows.length === 0) return null
 
+    const hermanas = await db()`
+      select c.id, c.numero, c.titulo,
+             (select count(*) from materiales ma where ma.clase_id = c.id) as materiales_n
+      from clases c
+      where c.modulo_id = ${rows[0].modulo_id as string}::uuid
+      order by c.numero
+    `
+
     return {
       clase: toClase(rows[0]),
+      hermanas: hermanas.map((h) => ({
+        id: h.id as string,
+        numero: Number(h.numero),
+        titulo: h.titulo as string,
+        materiales: Number(h.materiales_n),
+      })),
       moduloNumero: Number(rows[0].modulo_numero),
       moduloNombre: rows[0].modulo_nombre as string,
       escuelaNombre: rows[0].escuela_nombre as string,
@@ -958,7 +1025,8 @@ export async function getEstudiantes(): Promise<{ items: ResumenEstudiante[]; er
         select distinct on (a.usuario_id)
           a.usuario_id, m.numero, e.nombre as escuela
         from accesos a
-        join modulos m on m.id = a.modulo_id
+        left join clases c on c.id = a.clase_id
+        join modulos m on m.id = coalesce(a.modulo_id, c.modulo_id)
         join escuelas e on e.id = m.escuela_id
         order by a.usuario_id, m.numero desc
       `,
@@ -1035,6 +1103,15 @@ export type InscripcionDeFicha = Inscripcion & {
   matricula: PagoDeFicha | null
 }
 
+/** Lo que respondió en el formulario de Google (migración 0013). */
+export type FormularioPrevio = {
+  escuelas: string[]
+  pais: string
+  congregacion: string | null
+  autorizacion: string | null
+  pago: string
+}
+
 export type FichaEstudiante = {
   usuario: {
     id: string
@@ -1047,6 +1124,7 @@ export type FichaEstudiante = {
     activo: boolean
     creada_en: string
     ultimo_acceso: string | null
+    formulario: FormularioPrevio | null
   }
   inscripciones: InscripcionDeFicha[]
   modulos: Modulo[]
@@ -1078,7 +1156,7 @@ export async function getFichaEstudiante(usuarioId: string): Promise<FichaEstudi
     const [usuarios, inscripciones, pagos] = await Promise.all([
       sql`
         select id, nombre, apellido, email, telefono, documento, rol, activo,
-               created_at, ultimo_acceso
+               created_at, ultimo_acceso, formulario
         from usuarios where id = ${usuarioId}::uuid
       `,
       sql`
@@ -1128,6 +1206,7 @@ export async function getFichaEstudiante(usuarioId: string): Promise<FichaEstudi
         activo: Boolean(u.activo),
         creada_en: aIso(u.created_at)!,
         ultimo_acceso: aIso(u.ultimo_acceso),
+        formulario: (u.formulario as FormularioPrevio | null) ?? null,
       },
       inscripciones: inscripciones.map((fila) => ({
         ...toInscripcion(fila),

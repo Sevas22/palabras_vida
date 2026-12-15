@@ -72,6 +72,7 @@ export async function POST(request: Request) {
       telefono: body.telefono,
       documento: body.documento,
       password,
+      aceptaDatos: true,
       rol: 'estudiante',
     })
 

@@ -73,6 +73,10 @@ export default function EntrarForm() {
       </button>
 
       <p className="forma-pie-form">
+        <Link href="/forma/recuperar">Olvidé mi contraseña</Link>
+      </p>
+
+      <p className="forma-pie-form">
         ¿Todavía no tienes cuenta? <Link href="/forma/registro">Inscríbete</Link>
       </p>
     </form>

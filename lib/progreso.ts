@@ -16,6 +16,8 @@
 export type EstadoModulo =
   | 'bloqueado'
   | 'en_curso'
+  /** No tiene el módulo, pero pagó algunas de sus clases. */
+  | 'por_clases'
   | 'por_pagar'
   | 'pago_en_revision'
   | 'pago_rechazado'
@@ -28,6 +30,8 @@ export type EntradaEstado = {
   /** Clases del módulo, publicadas o no: un módulo a medio cargar no está terminado. */
   totalClases: number
   completadas: number
+  /** Clases de este módulo pagadas por separado. */
+  clasesSueltas?: number
   /** El pago más reciente de este módulo, si hay. */
   ultimoPago: { estado: EstadoPagoModulo } | null
 }
@@ -36,13 +40,20 @@ export function estadoDeModulo({
   tieneAcceso,
   totalClases,
   completadas,
+  clasesSueltas = 0,
   ultimoPago,
 }: EntradaEstado): EstadoModulo {
   // Un pago aprobado manda aunque se haya quitado el acceso: ya está pagado.
   if (ultimoPago?.estado === 'aprobado') return 'pagado'
-  if (!tieneAcceso) return 'bloqueado'
 
   const terminado = totalClases > 0 && completadas >= totalClases
+
+  if (!tieneAcceso) {
+    if (clasesSueltas === 0) return 'bloqueado'
+    // Las pagó todas una por una y las vio: no se le cobra otra vez el módulo.
+    return terminado && clasesSueltas >= totalClases ? 'pagado' : 'por_clases'
+  }
+
   if (!terminado) return 'en_curso'
 
   if (!ultimoPago) return 'por_pagar'
@@ -58,6 +69,7 @@ export function puedePagar(estado: EstadoModulo) {
 export const ETIQUETA_MODULO: Record<EstadoModulo, string> = {
   bloqueado: 'Bloqueado',
   en_curso: 'En curso',
+  por_clases: 'Por clases',
   por_pagar: 'Listo para pagar',
   pago_en_revision: 'Comprobando pago',
   pago_rechazado: 'Pago rechazado',
