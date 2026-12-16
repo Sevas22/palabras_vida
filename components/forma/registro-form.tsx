@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { MINIMO_CARACTERES } from '@/lib/reglas-password'
 
-export default function RegistroForm() {
+export default function RegistroForm({ destino, entrar }: { destino: string; entrar: string }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
   const [email, setEmail] = useState('')
@@ -46,7 +46,7 @@ export default function RegistroForm() {
 
       // Recarga completa en vez de router.push: la cookie de sesión acaba de
       // llegar y así el servidor pinta el aula ya sabiendo quién entró.
-      window.location.assign('/forma/aula')
+      window.location.assign(destino)
     } catch {
       setError('No hay conexión con el servidor.')
       setEnviando(false)
@@ -147,7 +147,7 @@ export default function RegistroForm() {
       </button>
 
       <p className="forma-pie-form">
-        ¿Ya tienes cuenta? <Link href="/forma/entrar">Entra aquí</Link>
+        ¿Ya tienes cuenta? <Link href={entrar}>Entra aquí</Link>
       </p>
     </form>
   )

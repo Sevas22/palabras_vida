@@ -2,13 +2,18 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { usuarioActual } from '@/lib/sesion'
+import { conEscuelas, leerEscuelas } from '@/lib/forma-contenido'
 import EntrarForm from '@/components/forma/entrar-form'
 
 export const metadata = { title: 'Entrar · FORMA' }
 export const dynamic = 'force-dynamic'
 
-export default async function EntrarPage() {
-  if (await usuarioActual()) redirect('/forma/aula')
+type Props = { searchParams: Promise<{ escuelas?: string | string[] }> }
+
+export default async function EntrarPage({ searchParams }: Props) {
+  const escuelas = leerEscuelas((await searchParams).escuelas)
+  const destino = escuelas.length ? conEscuelas('/forma/inscripcion', escuelas) : '/forma/aula'
+  if (await usuarioActual()) redirect(destino)
 
   return (
     <main className="forma-acceso">
@@ -28,7 +33,7 @@ export default async function EntrarPage() {
           Con el correo y la contraseña que registraste.
         </p>
 
-        <EntrarForm />
+        <EntrarForm destino={destino} registro={conEscuelas('/forma/registro', escuelas)} />
       </div>
     </main>
   )

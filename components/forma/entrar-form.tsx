@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 
-export default function EntrarForm() {
+export default function EntrarForm({ destino, registro }: { destino: string; registro: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +29,7 @@ export default function EntrarForm() {
         return
       }
 
-      window.location.assign('/forma/aula')
+      window.location.assign(destino)
     } catch {
       setError('No hay conexión con el servidor.')
       setEnviando(false)
@@ -77,7 +77,7 @@ export default function EntrarForm() {
       </p>
 
       <p className="forma-pie-form">
-        ¿Todavía no tienes cuenta? <Link href="/forma/registro">Inscríbete</Link>
+        ¿Todavía no tienes cuenta? <Link href={registro}>Inscríbete</Link>
       </p>
     </form>
   )

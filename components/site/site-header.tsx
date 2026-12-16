@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Menu, Video, X } from 'lucide-react'
 import Brand from './brand'
 
@@ -23,6 +23,21 @@ const LINKS = [
 export default function SiteHeader({ tono = 'claro' }: { tono?: 'claro' | 'oscuro' }) {
   const [menuOpen, setMenuOpen] = useState(false)
 
+  // Se cierra con Escape o tocando por fuera.
+  useEffect(() => {
+    if (!menuOpen) return
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    const toque = (e: PointerEvent) => {
+      if (!(e.target as Element).closest('.site-header nav, .menu-button')) setMenuOpen(false)
+    }
+    document.addEventListener('keydown', tecla)
+    document.addEventListener('pointerdown', toque)
+    return () => {
+      document.removeEventListener('keydown', tecla)
+      document.removeEventListener('pointerdown', toque)
+    }
+  }, [menuOpen])
+
   return (
     <header className={`site-header${tono === 'oscuro' ? ' site-header-oscuro' : ''}`}>
       <Brand href="/" />
@@ -33,7 +48,7 @@ export default function SiteHeader({ tono = 'claro' }: { tono?: 'claro' | 'oscur
           </a>
         ))}
         <a className="nav-forma" href="/forma" onClick={() => setMenuOpen(false)}>
-          Escuela FORMA
+          Escuela FORMA <ArrowUpRight size={18} aria-hidden />
         </a>
       </nav>
       <div className="header-actions">

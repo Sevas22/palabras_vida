@@ -14,8 +14,8 @@ type Props = {
   cohortes: Cohorte[]
   /** Cohortes que esta persona ya solicitó: no se pueden volver a pedir. */
   yaSolicitadas: string[]
-  /** La que pidió en el formulario previo: llega ya marcada. */
-  sugerida?: string
+  /** Las que pidió en el formulario previo: llegan ya marcadas. */
+  sugeridas?: string[]
 }
 
 type CuponAplicado = { codigo: string; descuentoPct: number; cohorteId: string; escuelaNombre: string }
@@ -25,13 +25,13 @@ function sePuedeVerEnPantalla(mime: string) {
   return mime.startsWith('image/') && !mime.includes('heic') && !mime.includes('heif')
 }
 
-export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: Props) {
+export default function InscripcionForm({ cohortes, yaSolicitadas, sugeridas = [] }: Props) {
   const disponibles = cohortes.filter((c) => !yaSolicitadas.includes(c.id) && c.hayCupo)
 
-  const [cohorteId, setCohorteId] = useState(
+  const [elegidasIds, setElegidasIds] = useState<string[]>(
     disponibles.length === 1
-      ? disponibles[0].id
-      : (disponibles.find((c) => c.id === sugerida)?.id ?? ''),
+      ? [disponibles[0].id]
+      : disponibles.filter((c) => sugeridas.includes(c.id)).map((c) => c.id),
   )
   const [archivo, setArchivo] = useState<File | null>(null)
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null)
@@ -49,13 +49,33 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
   const [errorCupon, setErrorCupon] = useState<string | null>(null)
 
   const inputArchivo = useRef<HTMLInputElement>(null)
-  const elegida = cohortes.find((c) => c.id === cohorteId) ?? null
+  /** El cupón del 100 % se canjea aparte; si luego falla el resto, no se repite. */
+  const cuponCanjeado = useRef(false)
+  const elegidas = disponibles.filter((c) => elegidasIds.includes(c.id))
+  const alternar = (id: string) =>
+    setElegidasIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
 
-  // El cupón solo vale para su promoción: si la persona cambia de escuela,
-  // deja de aplicar.
-  const descuento = cuponOk && cuponOk.cohorteId === cohorteId ? cuponOk : null
-  const gratis = descuento?.descuentoPct === 100
-  const aPagar = conDescuento(elegida?.precio_cop, descuento?.descuentoPct)
+  // El cupón solo vale para su promoción: si la persona quita esa escuela,
+  // deja de aplicar. A las demás no les descuenta nada.
+  const descuento = cuponOk && elegidasIds.includes(cuponOk.cohorteId) ? cuponOk : null
+  const conCupon = descuento && elegidas.find((c) => c.id === descuento.cohorteId)
+  const cuponGratis = descuento?.descuentoPct === 100
+  /** Las que sí se pagan. Con un cupón del 100 %, esa escuela sale de la cuenta. */
+  const porPagar = cuponGratis ? elegidas.filter((c) => c.id !== descuento.cohorteId) : elegidas
+  const gratis = cuponGratis && porPagar.length === 0
+
+  const precioDe = (c: Cohorte) =>
+    conDescuento(c.precio_cop, c.id === descuento?.cohorteId ? descuento.descuentoPct : undefined)
+  // Si a una le falta el precio no se muestra un total: saldría menor al real.
+  const aPagar = porPagar.some((c) => c.precio_cop == null)
+    ? null
+    : porPagar.reduce((suma, c) => suma + (precioDe(c) ?? 0), 0)
+
+  // Casi siempre es la misma cuenta para todas: se muestra una sola vez.
+  const cuentas = [...new Set(porPagar.map((c) => c.datos_pago?.trim()).filter(Boolean))].map((datos) => ({
+    datos,
+    escuelas: porPagar.filter((c) => c.datos_pago?.trim() === datos).map((c) => c.escuela_nombre),
+  }))
 
   const aplicarCupon = async () => {
     if (!cupon.trim()) return
@@ -81,7 +101,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
       }
 
       setCuponOk(datos)
-      setCohorteId(datos.cohorteId)
+      setElegidasIds((ids) => (ids.includes(datos.cohorteId) ? ids : [...ids, datos.cohorteId]))
     } catch {
       setErrorCupon('No hay conexión con el servidor.')
     } finally {
@@ -95,31 +115,21 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
     setErrorCupon(null)
   }
 
-  /** Con un cupón del 100 % no hay nada que pagar: se entra directo. */
-  const entrarGratis = async () => {
-    if (!descuento) return
-    setEnviando(true)
-    setError(null)
+  /** Un cupón del 100 % abre su escuela de una vez, sin comprobante. */
+  const canjearCuponGratis = async () => {
+    if (!descuento || cuponCanjeado.current) return
 
-    try {
-      const respuesta = await fetch('/api/forma/codigo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ codigo: descuento.codigo }),
-      })
+    const respuesta = await fetch('/api/forma/codigo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo: descuento.codigo }),
+    })
 
-      if (!respuesta.ok) {
-        const datos = await respuesta.json().catch(() => ({}))
-        setError(datos.error ?? 'No se pudo usar el cupón.')
-        setEnviando(false)
-        return
-      }
-
-      window.location.assign('/forma/aula')
-    } catch {
-      setError('No hay conexión con el servidor.')
-      setEnviando(false)
+    if (!respuesta.ok) {
+      const datos = await respuesta.json().catch(() => ({}))
+      throw new Error(datos.error ?? 'No se pudo usar el cupón.')
     }
+    cuponCanjeado.current = true
   }
 
   const elegirArchivo = (evento: React.ChangeEvent<HTMLInputElement>) => {
@@ -155,17 +165,24 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
 
   const enviar = async (evento: React.FormEvent) => {
     evento.preventDefault()
-    if (gratis) return entrarGratis()
-    if (!cohorteId || !archivo) return
+    if (elegidas.length === 0 || (!gratis && !archivo)) return
 
     setEnviando(true)
     setError(null)
     setProgreso(0)
 
     try {
+      if (gratis || !archivo) {
+        await canjearCuponGratis()
+        window.location.assign('/forma/aula')
+        return
+      }
+
       // Primero el archivo, directo a Supabase: pasarlo por nuestro servidor
       // se chocaría con el límite de tamaño de la función.
       const comprobantePath = await subirComprobante(archivo, setProgreso)
+
+      if (cuponGratis) await canjearCuponGratis()
 
       const limpioMonto = monto.replace(/[^\d]/g, '')
 
@@ -173,14 +190,14 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          cohorteId,
+          cohorteIds: porPagar.map((c) => c.id),
           comprobantePath,
           comprobanteMime: archivo.type,
           comprobanteBytes: archivo.size,
           montoCop: limpioMonto ? Number(limpioMonto) : undefined,
           metodo: metodo.trim() || undefined,
           referencia: referencia.trim() || undefined,
-          cupon: descuento?.codigo,
+          cupon: cuponGratis ? undefined : descuento?.codigo,
         }),
       })
 
@@ -213,25 +230,26 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
     )
   }
 
-  const listo = Boolean(cohorteId && (gratis || archivo))
+  const listo = elegidas.length > 0 && (gratis || Boolean(archivo))
 
   return (
     <form className="forma-form forma-inscripcion" onSubmit={enviar}>
       <fieldset className="forma-grupo" disabled={enviando}>
-        <legend>¿A qué escuela te inscribes?</legend>
+        <legend>¿A qué escuelas te inscribes?</legend>
+        {disponibles.length > 1 && <p className="forma-ayuda">Toca todas las que quieras.</p>}
         <div className="forma-opciones">
           {disponibles.map((cohorte) => (
             <label
               key={cohorte.id}
-              className={`forma-opcion${cohorteId === cohorte.id ? ' es-elegida' : ''}`}
+              className={`forma-opcion${elegidasIds.includes(cohorte.id) ? ' es-elegida' : ''}`}
               style={{ '--escuela': cohorte.escuela_color } as React.CSSProperties}
             >
               <input
-                type="radio"
+                type="checkbox"
                 name="cohorte"
                 value={cohorte.id}
-                checked={cohorteId === cohorte.id}
-                onChange={() => setCohorteId(cohorte.id)}
+                checked={elegidasIds.includes(cohorte.id)}
+                onChange={() => alternar(cohorte.id)}
               />
               <span className="forma-opcion-barra" />
               <span className="forma-opcion-cuerpo">
@@ -243,6 +261,9 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
                 {cohorte.precio_cop != null && (
                   <span className="forma-opcion-precio">{formatearPesos(cohorte.precio_cop)}</span>
                 )}
+              </span>
+              <span className="forma-opcion-marca" aria-hidden>
+                <Check size={17} strokeWidth={3} />
               </span>
             </label>
           ))}
@@ -259,14 +280,14 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
             <div>
               <strong>
                 <Ticket size={14} /> {descuento.codigo} ·{' '}
-                {gratis ? 'matrícula gratis' : `${descuento.descuentoPct}% de descuento`}
+                {cuponGratis ? 'matrícula gratis' : `${descuento.descuentoPct}% de descuento`}
               </strong>
               <small>Aplica a la matrícula de {descuento.escuelaNombre}.</small>
             </div>
-            {elegida?.precio_cop != null && (
+            {conCupon?.precio_cop != null && (
               <div className="forma-cupon-precio">
-                <s>{formatearPesos(elegida.precio_cop)}</s>
-                <b>{gratis ? 'Gratis' : formatearPesos(aPagar)}</b>
+                <s>{formatearPesos(conCupon.precio_cop)}</s>
+                <b>{cuponGratis ? 'Gratis' : formatearPesos(precioDe(conCupon))}</b>
               </div>
             )}
             <button type="button" className="forma-enlace-suelto" onClick={quitarCupon}>
@@ -301,17 +322,45 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
         {errorCupon && <p className="forma-error">{errorCupon}</p>}
       </fieldset>
 
-      {!gratis && elegida?.datos_pago && (
-        <div className="forma-datos-pago">
-          <p className="forma-eyebrow">Dónde consignar</p>
-          <pre>{elegida.datos_pago}</pre>
+      {porPagar.length > 1 && (
+        <div className="forma-total" aria-live="polite">
+          <ul>
+            {porPagar.map((c) => (
+              <li key={c.id}>
+                <span>{c.escuela_nombre}</span>
+                <span>{formatearPesos(precioDe(c)) ?? 'Por confirmar'}</span>
+              </li>
+            ))}
+          </ul>
+          {aPagar != null && (
+            <p>
+              <span>Total de las {porPagar.length} matrículas</span>
+              <strong>{formatearPesos(aPagar)}</strong>
+            </p>
+          )}
         </div>
       )}
+
+      {cuentas.map(({ datos, escuelas }) => (
+        <div className="forma-datos-pago" key={datos}>
+          <p className="forma-eyebrow">
+            Dónde consignar{cuentas.length > 1 && `: ${escuelas.join(', ')}`}
+          </p>
+          <pre>{datos}</pre>
+        </div>
+      ))}
 
       {!gratis && (
       <>
       <fieldset className="forma-grupo" disabled={enviando}>
         <legend>Tu comprobante de pago</legend>
+        {porPagar.length > 1 && (
+          <p className="forma-ayuda">
+            {cuentas.length > 1
+              ? 'Estas escuelas reciben el pago en cuentas distintas. Junta los comprobantes en una sola imagen o PDF.'
+              : `Haz un solo pago por las ${porPagar.length} escuelas y sube un solo comprobante.`}
+          </p>
+        )}
 
         <input
           ref={inputArchivo}
@@ -365,7 +414,7 @@ export default function InscripcionForm({ cohortes, yaSolicitadas, sugerida }: P
               inputMode="numeric"
               value={monto}
               onChange={(evento) => setMonto(evento.target.value)}
-              placeholder={aPagar != null ? String(aPagar) : "350000"}
+              placeholder={aPagar ? String(aPagar) : "350000"}
             />
           </label>
           <label>

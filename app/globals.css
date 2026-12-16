@@ -729,7 +729,7 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
 .forma-form .forma-opcion { position: relative; flex-direction: row; align-items: stretch; gap: 0; overflow: hidden; margin: 0; background: #1b1b1b; border: 1px solid var(--borde); color: var(--crema); font-size: 14px; font-weight: 400; letter-spacing: normal; text-transform: none; cursor: pointer; transition: border-color .16s; }
 .forma-form .forma-opcion:hover { border-color: var(--escuela); }
 .forma-form .forma-opcion.es-elegida { background: #202020; border-color: var(--escuela); }
-/* El radio se esconde pero sigue ahí: es lo que da el teclado y el nombre
+/* La casilla real se esconde pero sigue ahí: es lo que da el teclado y el nombre
    accesible. El anillo se dibuja en la tarjeta cuando él recibe el foco. */
 .forma-form .forma-opcion input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; }
 .forma-form .forma-opcion:has(input:focus-visible) { outline: 2px solid var(--agua); outline-offset: 2px; }
@@ -738,6 +738,15 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
 .forma-opcion-cuerpo strong { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
 .forma-opcion-meta { color: var(--tenue); font-size: 12px; }
 .forma-opcion-precio { color: var(--escuela); font-size: 13px; font-weight: 800; }
+/* La casilla: deja claro que se puede marcar más de una. */
+.forma-opcion-marca { align-self: center; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 18px; border: 2px solid #ffffff45; border-radius: 8px; color: transparent; }
+.forma-opcion.es-elegida .forma-opcion-marca { background: var(--escuela); border-color: var(--escuela); color: #161616; }
+
+.forma-total { border: 1px solid var(--borde); border-radius: 16px; padding: 16px 20px; margin-bottom: 26px; font-size: 14px; }
+.forma-total ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--tenue); }
+.forma-total li, .forma-total p { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0; }
+.forma-total p { border-top: 1px solid var(--borde); margin-top: 14px; padding-top: 14px; }
+.forma-total p strong { font-size: 22px; font-weight: 900; }
 
 .forma-datos-pago { background: #0f0f0f; border: 1px dashed var(--borde); padding: 18px 20px; margin-bottom: 26px; }
 .forma-datos-pago .forma-eyebrow { margin-bottom: 10px; }
@@ -845,6 +854,10 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
   .forma-header { width: calc(100% - 36px); height: 72px; gap: 16px; }
   .forma-header nav { display: none; }
   .forma-header-acciones { margin-left: auto; gap: 14px; }
+  .forma-header .forma-logo { width: 104px; }
+  .forma-header .forma-boton { padding: 13px 14px; letter-spacing: .04em; }
+  .forma-header .forma-boton svg { display: none; }
+  .forma-header .forma-enlace { padding-block: 12px; letter-spacing: .04em; white-space: nowrap; }
   .forma-hero { background-image: url('/marca/forma-fondo-movil.jpg'); }
   .forma-hero-caja { padding-block: 56px 64px; }
   .forma-escuelas, .forma-pasos { padding-block: 64px; }
@@ -852,7 +865,7 @@ h2 { font-size: clamp(39px, 4.2vw, 60px); line-height: 1; margin: 18px 0 0; }
   .forma-pasos-grid { gap: 26px; }
   .forma-campos-par { grid-template-columns: 1fr; gap: 0; }
   .forma-acceso-caja { padding: 30px 22px 26px; }
-  .forma-pie-caja { flex-wrap: wrap; gap: 18px; }
+  .forma-pie-caja { flex-direction: column; gap: 18px; text-align: center; }
   .forma-pie-caja > a { margin-left: 0; }
   .forma-aula-barra { padding-inline: 18px; }
   .forma-aula-usuario > span { display: none; }
@@ -1760,3 +1773,38 @@ li:only-child > .revision-escuela strong { font-size: 24px; }
 .aula-barra, .aula-barra > span, .forma-progreso, .forma-progreso > span { border-radius: 99px; }
 /* El aviso que va pegado al módulo hereda la curva de su caja. */
 .aula-aviso-pago.en-modulo { border-radius: 0; }
+
+/* ── Menú del sitio en el celular ────────────────────────────────────────────
+   FORMA va como bloque aparte, con su negro y su brochazo: así se lee igual
+   sobre el menú claro de las páginas y sobre el oscuro del inicio. */
+@media (max-width: 800px) {
+  .site-header { position: relative; }
+  .site-header nav.nav-open { display: flex; flex-direction: column; align-items: stretch; gap: 0; position: absolute; z-index: 40; inset: calc(100% - 6px) 0 auto; height: auto; margin: 0; padding: 10px; border-radius: 20px; text-align: center; text-shadow: none; }
+  .site-header nav.nav-open a { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 8px 16px; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-size: 18px; font-weight: 600; }
+  .site-header nav.nav-open a:nth-last-child(2) { border-bottom: 0; }
+  .site-header nav.nav-open .nav-forma { position: relative; isolation: isolate; overflow: hidden; display: flex; gap: 8px; min-height: 64px; margin-top: 6px; border: 0; border-radius: 14px; background: #161616; color: #f4f0e7; font-weight: 800; }
+  .site-header nav.nav-open .nav-forma:hover { color: #f4f0e7; }
+  .site-header nav.nav-open .nav-forma::before { content: ''; position: absolute; z-index: -1; inset: 0 auto auto 0; width: 84px; aspect-ratio: 450 / 390; background: #25a7aa; -webkit-mask: url('/marca/trazos/brocha-a.webp') top left / contain no-repeat; mask: url('/marca/trazos/brocha-a.webp') top left / contain no-repeat; }
+  .site-header nav.nav-open .nav-forma::after { content: ''; position: absolute; z-index: -1; inset: auto 0 0 auto; width: 62px; aspect-ratio: 440 / 520; background: #e8622c; -webkit-mask: url('/marca/trazos/brocha-b.webp') bottom right / contain no-repeat; mask: url('/marca/trazos/brocha-b.webp') bottom right / contain no-repeat; }
+}
+
+/* ── Espacios y recursos: en el celular, todo centrado ─────────────────────── */
+@media (max-width: 800px) {
+  .seccion-hero, .page-hero, .resource-card, .lista-card, .empty-state, .group-title { text-align: center; }
+  .seccion-hero .hero-text, .page-hero .hero-text { margin-inline: auto; text-wrap: balance; }
+  .seccion-hero .eyebrow, .page-hero .eyebrow, .reading .eyebrow { justify-content: center; }
+  .resource-action { justify-content: center; }
+  /* En las lecturas se centra el encabezado; el texto largo no, para leerlo bien. */
+  .reading { text-align: center; }
+  .reading-body { text-align: left; }
+}
+@media (max-width: 800px) {
+  /* La rayita del rótulo, a ambos lados para que quede centrado. */
+  .seccion-hero .eyebrow::after, .page-hero .eyebrow::after, .reading .eyebrow::after { content: ''; flex: none; width: 24px; height: 1px; background: currentColor; }
+  .seccion-hero .eyebrow span, .page-hero .eyebrow span, .reading .eyebrow span { flex: none; }
+}
+@media (max-width: 800px) {
+  .podcast-modal .modal-copy { text-align: center; }
+  .podcast-modal .eyebrow, .podcast-modal .player-error { justify-content: center; }
+  .podcast-modal .eyebrow::after { content: ''; flex: none; width: 24px; height: 1px; background: currentColor; }
+}

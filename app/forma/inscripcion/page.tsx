@@ -4,12 +4,16 @@ import { ChevronLeft } from 'lucide-react'
 import { getCohortesParaInscribirse, getInscripcionesDeUsuario } from '@/lib/queries'
 import { usuarioActual } from '@/lib/sesion'
 import { escuelasPedidas } from '@/lib/usuarios'
+import { leerEscuelas } from '@/lib/forma-contenido'
 import InscripcionForm from '@/components/forma/inscripcion-form'
 
 export const metadata = { title: 'Mi inscripción · FORMA' }
 export const dynamic = 'force-dynamic'
 
-export default async function InscripcionPage() {
+type Props = { searchParams: Promise<{ escuelas?: string | string[] }> }
+
+export default async function InscripcionPage({ searchParams }: Props) {
+  const elegidas: string[] = leerEscuelas((await searchParams).escuelas)
   const usuario = await usuarioActual()
   if (!usuario) redirect('/forma/entrar')
 
@@ -34,25 +38,27 @@ export default async function InscripcionPage() {
           <ChevronLeft size={15} /> Volver a mi aula
         </Link>
 
-        <h1>Elige tu escuela</h1>
+        <h1>Elige tus escuelas</h1>
         <p className="forma-acceso-texto">
-          Consignas el valor del curso, le tomas una foto al comprobante y lo subes aquí. El
-          administrador lo revisa y te abre el contenido. ¿Tienes un cupón? Escríbelo y verás el
-          precio con descuento.
+          Puedes inscribirte a una o a varias de una vez. Consignas el valor, le tomas una foto al
+          comprobante y lo subes aquí. El administrador lo revisa y te abre el contenido.
         </p>
 
-        {faltan.length > 0 && (
+        {elegidas.length === 0 && faltan.length > 0 && (
           <p className="forma-acceso-texto">
             En el formulario pediste:{' '}
             <strong>{faltan.map((c) => c.escuela_nombre).join(', ')}</strong>.
-            {faltan.length > 1 && ' Cada escuela se matricula por separado.'}
+            {faltan.length > 1 ? ' Ya están marcadas; quita las que no quieras.' : ' Ya está marcada.'}
           </p>
         )}
 
         <InscripcionForm
           cohortes={cohortes}
           yaSolicitadas={yaSolicitadas}
-          sugerida={faltan.length === 1 ? faltan[0].id : undefined}
+          sugeridas={(elegidas.length
+            ? cohortes.filter((c) => elegidas.includes(c.escuela_slug ?? ''))
+            : faltan
+          ).map((c) => c.id)}
         />
 
       </div>

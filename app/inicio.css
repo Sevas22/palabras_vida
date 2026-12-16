@@ -588,3 +588,61 @@
   .mision-grid { grid-template-columns: 1fr; }
   .mision-grid .tb, .mision-frase, .mision-texto { grid-row: auto; grid-column: auto; }
 }
+
+/* ── FORMA en el inicio: los mismos brochazos de su página ─────────────────── */
+.inicio-forma { position: relative; isolation: isolate; overflow: hidden; background: #161616; }
+.inicio-forma::before, .inicio-forma::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.inicio-forma::before { top: 0; left: 0; width: clamp(112px, 13vw, 250px); aspect-ratio: 450 / 390; background: #25a7aa; opacity: .9; -webkit-mask: url('/marca/trazos/brocha-a.webp') top left / contain no-repeat; mask: url('/marca/trazos/brocha-a.webp') top left / contain no-repeat; }
+.inicio-forma::after { right: 0; bottom: 0; width: clamp(170px, 21vw, 340px); aspect-ratio: 440 / 520; background: #e8622c; -webkit-mask: url('/marca/trazos/brocha-b.webp') bottom right / contain no-repeat; mask: url('/marca/trazos/brocha-b.webp') bottom right / contain no-repeat; }
+.forma-banda-escuelas a { position: relative; isolation: isolate; overflow: hidden; }
+.forma-banda-escuelas a::before, .forma-banda-escuelas a:hover::before { z-index: -1; top: 10px; left: -14px; width: 130px; height: 62px; border-radius: 0; background: var(--escuela); -webkit-mask: url('/marca/trazos/brocha-larga.webp') center / 100% 100% no-repeat; mask: url('/marca/trazos/brocha-larga.webp') center / 100% 100% no-repeat; transition: width .35s cubic-bezier(.3, .8, .25, 1); }
+.forma-banda-escuelas a:hover::before { width: 112%; }
+@media (max-width: 800px) {
+  .forma-banda-escuelas a::before, .forma-banda-escuelas a:hover::before { top: 8px; left: -12px; width: 100px; height: 46px; }
+  .inicio-forma .forma-banda-escuelas a { min-height: 142px; }
+  .forma-banda-entrar { white-space: nowrap; }
+  .forma-banda-acciones { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .forma-banda-escuelas a::before { transition: none; } }
+@media (max-width: 800px) {
+  .inicio-forma { text-align: center; }
+  .forma-banda-logo, .inicio-forma p { margin-inline: auto; }
+  .forma-banda-acciones { flex-direction: column; }
+  .forma-banda-escuelas a { align-items: center; }
+  .forma-banda-escuelas a::before, .forma-banda-escuelas a:hover::before { left: 50%; width: 116px; transform: translateX(-50%); }
+}
+
+/* ── En el celular, todo centrado ──────────────────────────────────────────── */
+@media (max-width: 800px) {
+  .portada-texto, .inicio-titulo, .alba-pie, .espacio, .mensajes-vacio, .encuentros-banner, .encuentro, .encuentros-vacio, .mision-grid { text-align: center; }
+  .inicio .tb-linea { justify-content: center; }
+  .inicio .tb-portada, .portada-texto p, .inicio-titulo p, .mision-texto { margin-inline: auto; }
+  .inicio-titulo p, .portada-texto p, .espacio-desc, .encuentro-cuerpo p { text-wrap: balance; }
+  .portada-acciones { flex-direction: column; justify-content: center; }
+  .inicio-titulo-fila { align-items: center; }
+  .promesa-cara { justify-content: center; text-align: center; }
+
+  .alba-texto { align-items: center; }
+
+  /* La inicial pasa al centro, detrás del texto, más tenue para que se lea. */
+  .espacio { align-items: center; }
+  .espacio-inicial { right: auto; left: 50%; transform: translateX(-50%); opacity: .34; }
+  .espacio-mas-dentro { align-items: center; }
+  .espacio-pie { flex-direction: column; justify-content: center; gap: 14px; margin-top: 18px; }
+
+  .mensaje-destacado-texto { align-items: center; text-align: center; }
+  .mensaje-fila { grid-template-columns: 1fr; justify-items: center; gap: 12px; padding: 22px 0; text-align: center; }
+  .mensaje-fila-texto { align-items: center; }
+  .mensajes-vacio { justify-items: center; }
+
+  .encuentro { grid-template-columns: 1fr; justify-items: center; gap: 16px; padding: 32px 0; }
+  .encuentro-fecha { align-items: center; }
+  .encuentro-cuerpo p { margin-inline: auto; }
+  .encuentro-datos { justify-content: center; }
+  .encuentro .inicio-boton { grid-column: auto; justify-self: center; }
+
+  /* Las fotos se oscurecían hacia la izquierda, donde iba el texto: ahora parejo. */
+  .mensajes-vacio { background: linear-gradient(rgb(var(--sombra-calida) / .72), rgb(var(--sombra-calida) / .72)), var(--foto-biblia) center 40% / cover no-repeat; }
+  .encuentros-banner { background: linear-gradient(rgb(var(--sombra-calida) / .62), rgb(var(--sombra-calida) / .62)), var(--foto-adoracion) center 30% / cover no-repeat; }
+  .inicio-mision { background: linear-gradient(0deg, rgb(var(--sombra-calida) / .9), rgb(var(--sombra-calida) / .58) 60%), var(--foto-brazos) center 45% / cover no-repeat; }
+}

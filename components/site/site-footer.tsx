@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Mail, Video } from 'lucide-react'
+import { ArrowRight, LogIn, Mail, Video } from 'lucide-react'
 import './site-footer.css'
 
 const LOGO =
@@ -12,55 +12,59 @@ const EXPLORA = [
   { href: '/recursos', label: 'Recursos' },
 ]
 
-const FORMA = [
-  { href: '/forma', label: 'Conoce la escuela' },
-  { href: '/forma/inscripcion', label: 'Inscribirme' },
-  { href: '/forma/entrar', label: 'Entrar a mi aula' },
-]
-
 export default function SiteFooter() {
   return (
     <footer id="contacto" className="pie">
-      <div className="pie-ancho pie-grid">
-        <div className="pie-marca">
-          <a href="/" className="pie-logo" aria-label="Palabras de Vida, ir al inicio">
-            <img src={LOGO} alt="" />
-          </a>
-          <p>Una palabra para tu vida, cada día.</p>
-          <div className="pie-redes">
-            <a href="https://youtube.com/@PDVPalabrasDeVida" target="_blank" rel="noreferrer">
-              <Video size={17} /> YouTube
-            </a>
-            <a href="mailto:hola@palabrasdevida.org">
-              <Mail size={17} /> Escríbenos
-            </a>
-          </div>
-        </div>
-
-        <nav className="pie-columna" aria-label="Explora">
-          <h2>Explora</h2>
-          {EXPLORA.map((l) => (
-            <a key={l.href} href={l.href}>
-              {l.label}
-            </a>
-          ))}
-        </nav>
-
-        <nav className="pie-columna pie-columna-forma" aria-label="Escuela FORMA">
-          <h2>Escuela FORMA</h2>
-          {FORMA.map((l) => (
-            <Link key={l.href} href={l.href}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-
+      <div className="pie-ancho pie-firma">
+        <a href="/" className="pie-logo" aria-label="Palabras de Vida, ir al inicio">
+          <img src={LOGO} alt="" />
+        </a>
+        <p>Una palabra para tu vida, cada día.</p>
       </div>
+
+      <nav className="pie-ancho pie-enlaces" aria-label="Explora">
+        {EXPLORA.map((l) => (
+          <a key={l.href} href={l.href}>
+            {l.label}
+          </a>
+        ))}
+      </nav>
+
+      {/* La escuela va en su propio bloque, con su negro y sus brochazos. */}
+      <section className="pie-ancho pie-forma" aria-label="Escuela FORMA">
+        <div className="pie-forma-texto">
+          <h2>Escuela FORMA</h2>
+          <p>Cuatro escuelas para aprender a servir mejor.</p>
+        </div>
+        <div className="pie-forma-acciones">
+          <Link className="pie-forma-boton" href="/forma/inscripcion">
+            Inscribirme <ArrowRight size={17} aria-hidden />
+          </Link>
+          <Link href="/forma">Conoce la escuela</Link>
+          <Link href="/forma/entrar">Entrar a mi aula</Link>
+        </div>
+      </section>
 
       <div className="pie-ancho pie-final">
         <span>© {new Date().getFullYear()} Palabras de Vida</span>
-        {/* El panel se baja al pie: es para una persona, no para quien visita. */}
-        <a href="/admin">Panel administrativo</a>
+        <div className="pie-iconos">
+          <a
+            href="https://youtube.com/@PDVPalabrasDeVida"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="YouTube"
+            title="YouTube"
+          >
+            <Video size={19} aria-hidden />
+          </a>
+          <a href="mailto:hola@palabrasdevida.org" aria-label="Escríbenos" title="Escríbenos">
+            <Mail size={19} aria-hidden />
+          </a>
+          {/* El ingreso al panel: es para el equipo, no para quien visita. */}
+          <a href="/admin" aria-label="Ingresar al panel" title="Ingresar">
+            <LogIn size={19} aria-hidden />
+          </a>
+        </div>
       </div>
     </footer>
   )

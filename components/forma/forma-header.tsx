@@ -18,7 +18,9 @@ export default function FormaHeader({ usuario }: { usuario: UsuarioSesion | null
 
       <nav aria-label="Navegación de FORMA">
         <a href="/forma#escuelas">Las escuelas</a>
-        <a href="/forma#como-funciona">Cómo funciona</a>
+        <a href="/forma#semana">Horarios</a>
+        <a href="/forma#aporte">Aporte</a>
+        <a href="/forma#preguntas">Preguntas</a>
         <Link href="/">Palabras de Vida</Link>
       </nav>
 

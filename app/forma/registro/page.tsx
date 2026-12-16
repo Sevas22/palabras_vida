@@ -2,13 +2,19 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { usuarioActual } from '@/lib/sesion'
+import { conEscuelas, leerEscuelas } from '@/lib/forma-contenido'
 import RegistroForm from '@/components/forma/registro-form'
 
 export const metadata = { title: 'Inscribirme · FORMA' }
 export const dynamic = 'force-dynamic'
 
-export default async function RegistroPage() {
-  if (await usuarioActual()) redirect('/forma/aula')
+type Props = { searchParams: Promise<{ escuelas?: string | string[] }> }
+
+export default async function RegistroPage({ searchParams }: Props) {
+  // Las que eligió en la página de la escuela: llegan marcadas a la inscripción.
+  const escuelas = leerEscuelas((await searchParams).escuelas)
+  const destino = escuelas.length ? conEscuelas('/forma/inscripcion', escuelas) : '/forma/aula'
+  if (await usuarioActual()) redirect(destino)
 
   return (
     <main className="forma-acceso">
@@ -28,7 +34,7 @@ export default async function RegistroPage() {
           Primero la cuenta. Después eliges tu escuela y envías el comprobante de pago.
         </p>
 
-        <RegistroForm />
+        <RegistroForm destino={destino} entrar={conEscuelas('/forma/entrar', escuelas)} />
       </div>
     </main>
   )

@@ -268,6 +268,8 @@ export default function BandejaInscripciones({
                         <>
                           <span>
                             {[
+                              // Un comprobante para varias escuelas: el total va en el concepto.
+                              pago.concepto.includes('un solo pago') && pago.concepto.replace(/^Matrícula, un/, 'Un'),
                               pago.monto_cop != null && formatearPesos(pago.monto_cop),
                               pago.metodo,
                               pago.referencia && `referencia ${pago.referencia}`,
