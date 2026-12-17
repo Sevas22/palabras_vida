@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Banknote, Check, ExternalLink, LockOpen, X } from 'lucide-react'
+import { ArrowLeftRight, Banknote, Check, ExternalLink, LockOpen, X } from 'lucide-react'
 import type { EstadoInscripcion } from '@/lib/inscripciones'
 import type { Modulo, ModuloParaAbrir } from '@/lib/catalogo'
 import ElegirApertura, {
@@ -148,6 +148,73 @@ export function DecisionMatricula({
           )}
         </div>
       )}
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Para quien marcó la escuela equivocada: mueve la inscripción con su pago. */
+export function CambiarEscuela({
+  inscripcionId,
+  actual,
+  opciones,
+}: {
+  inscripcionId: string
+  actual: string
+  opciones: { slug: string; nombre: string }[]
+}) {
+  const { ocupado, error, correr } = useAccion()
+  const [abierto, setAbierto] = useState(false)
+  const [destino, setDestino] = useState('')
+  const elegida = opciones.find((o) => o.slug === destino)
+
+  if (opciones.length === 0) return null
+
+  if (!abierto) {
+    return (
+      <button className="boton-suave" onClick={() => setAbierto(true)}>
+        <ArrowLeftRight size={15} /> Cambiar de escuela
+      </button>
+    )
+  }
+
+  return (
+    <div className="ficha-cambio">
+      <div className="ficha-manual">
+        <label>
+          Pasar a
+          <select autoFocus value={destino} disabled={ocupado} onChange={(e) => setDestino(e.target.value)}>
+            <option value="">Elige la escuela</option>
+            {opciones.map((o) => (
+              <option key={o.slug} value={o.slug}>
+                {o.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="ficha-botones">
+          <button
+            className="boton-primario"
+            disabled={ocupado || !elegida}
+            onClick={() =>
+              correr(`/api/admin/inscripcion/${inscripcionId}/escuela`, 'PATCH', { escuela: destino }).then(
+                (ok) => ok && setAbierto(false),
+              )
+            }
+          >
+            <Check size={15} /> {ocupado ? 'Guardando...' : elegida ? `Pasar a ${elegida.nombre}` : 'Pasar'}
+          </button>
+          <button className="boton-suave" disabled={ocupado} onClick={() => setAbierto(false)}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+      <p>
+        Conserva su estado y su comprobante. Lo que tenía abierto en {actual} se cierra y se abre igual en la
+        escuela nueva.
+      </p>
       {error && <p className="form-error">{error}</p>}
     </div>
   )

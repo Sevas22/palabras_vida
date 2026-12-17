@@ -5,9 +5,10 @@ import { getFichaEstudiante, getModulosParaAbrir } from '@/lib/queries'
 import { UUID } from '@/lib/admin-storage'
 import { ETIQUETA_INSCRIPCION, formatearPesos } from '@/lib/inscripciones'
 import { numeroWhatsapp } from '@/lib/telefono'
+import EditarEstudiante from '@/components/admin/editar-estudiante'
 import EnviarAcceso from '@/components/admin/enviar-acceso'
 import AdminHeader from '@/components/admin/admin-header'
-import { DecisionMatricula, ModuloDeFicha } from '@/components/admin/ficha-acciones'
+import { CambiarEscuela, DecisionMatricula, ModuloDeFicha } from '@/components/admin/ficha-acciones'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -45,6 +46,10 @@ export default async function FichaEstudiantePage({ params }: Props) {
   const { usuario, inscripciones, modulos, pagos } = ficha
   const nombre = `${usuario.nombre} ${usuario.apellido}`.trim()
   const wa = numeroWhatsapp(usuario.telefono)
+  // A las que se puede pasar: donde todavía no tiene inscripción.
+  const otrasEscuelas = Object.entries(NOMBRE_ESCUELA)
+    .filter(([slug]) => !inscripciones.some((i) => i.escuela_slug === slug))
+    .map(([slug, nombreEscuela]) => ({ slug, nombre: nombreEscuela }))
 
   return (
     <>
@@ -105,6 +110,7 @@ export default async function FichaEstudiantePage({ params }: Props) {
               <dd>{usuario.activo ? 'Activa' : 'Desactivada'}</dd>
             </div>
           </dl>
+          {usuario.rol === 'estudiante' && <EditarEstudiante usuario={usuario} />}
         </section>
 
         {usuario.formulario && (
@@ -174,6 +180,14 @@ export default async function FichaEstudiantePage({ params }: Props) {
                   {inscripcion.motivo_rechazo && inscripcion.estado === 'rechazada' && (
                     <p className="ficha-motivo">Motivo del rechazo: {inscripcion.motivo_rechazo}</p>
                   )}
+                  <div className="ficha-cambiar">
+                    <CambiarEscuela
+                      key={inscripcion.escuela_slug}
+                      inscripcionId={inscripcion.id}
+                      actual={inscripcion.escuela_nombre ?? 'esta escuela'}
+                      opciones={otrasEscuelas}
+                    />
+                  </div>
                 </div>
                 <DecisionMatricula
                   inscripcionId={inscripcion.id}

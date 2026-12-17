@@ -1808,3 +1808,19 @@ li:only-child > .revision-escuela strong { font-size: 24px; }
   .podcast-modal .eyebrow, .podcast-modal .player-error { justify-content: center; }
   .podcast-modal .eyebrow::after { content: ''; flex: none; width: 24px; height: 1px; background: currentColor; }
 }
+
+/* ── Cambiar de escuela, en la ficha del estudiante ────────────────────────── */
+.ficha-cambiar { margin-top: 14px; }
+.ficha-cambio > p { max-width: 52ch; margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ficha-cambio > .form-error { color: #9c4b41; }
+
+/* ── Editar los datos del estudiante ───────────────────────────────────────── */
+.ficha-editar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; width: 100%; padding-top: 18px; border-top: 1px solid var(--line); }
+.ficha-editar p { margin: 0; font-size: 13px; color: #2f7d4f; }
+.ficha-editar-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px 18px; width: 100%; padding-top: 20px; border-top: 1px solid var(--line); }
+.ficha-editar-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #3d3b37; }
+.ficha-editar-form input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; font-weight: 400; color: var(--ink); }
+.ficha-editar-form input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.ficha-editar-pie { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ficha-editar-pie .form-error { margin: 0; }
+.ficha-manual { border-radius: 12px; }
