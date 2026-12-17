@@ -1,4 +1,5 @@
 import 'server-only'
+import { SITIO } from '@/lib/sitio'
 
 /**
  * Envío de correos con Resend.
@@ -8,12 +9,8 @@ import 'server-only'
  */
 const REMITENTE = 'Escuela FORMA <escuelaforma@palabrasdevida.co>'
 
-/**
- * La dirección sale de la configuración y nunca de la petición: con una
- * cabecera Host falsa se podría mandar un enlace que apunte a otro sitio.
- */
-const SITIO = (process.env.SITIO_URL || 'https://www.palabrasdevida.co').replace(/\/+$/, '')
-
+// La dirección de los enlaces (SITIO) sale de la configuración y nunca de la
+// petición: con una cabecera Host falsa se podría mandar uno a otro sitio.
 export const correoActivo = () => Boolean(process.env.RESEND_API_KEY)
 
 const escapar = (v: string) =>

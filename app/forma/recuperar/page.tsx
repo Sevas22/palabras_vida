@@ -1,9 +1,10 @@
+import { NO_INDEXAR } from '@/lib/seo'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { correoActivo } from '@/lib/correo'
 import RecuperarForm from '@/components/forma/recuperar-form'
 
-export const metadata = { title: 'Recuperar contraseña · FORMA' }
+export const metadata = { ...NO_INDEXAR, title: 'Recuperar contraseña · FORMA' }
 // Depende de si el correo está configurado en el servidor.
 export const dynamic = 'force-dynamic'
 

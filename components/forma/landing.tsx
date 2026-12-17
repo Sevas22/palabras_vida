@@ -7,14 +7,14 @@ import {
   APORTE,
   CANAL_WHATSAPP,
   ESCUELAS,
+  PREGUNTAS,
   WHATSAPP_SOPORTE,
   WHATSAPP_VISIBLE,
   conEscuelas,
+  pesos,
   type SlugEscuela,
 } from '@/lib/forma-contenido'
 
-/** A mano y no con Intl: servidor y navegador deben escribir exactamente lo mismo. */
-const pesos = (n: number) => `$${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`
 const color = (c: string, sobre = '#161616') =>
   ({ '--escuela': c, '--sobre': sobre }) as React.CSSProperties
 
@@ -30,43 +30,6 @@ const PASOS = [
   ['Elige tus escuelas', 'Una o varias, en la misma inscripción.'],
   ['Envía tu aporte', 'Desde tu banco, y subes la foto del comprobante.'],
   ['Empieza a estudiar', 'Confirmamos tu aporte y se abre tu aula.'],
-]
-
-const PREGUNTAS: [string, React.ReactNode][] = [
-  [
-    '¿Cómo es la escuela?',
-    'Es virtual, por Google Meet. Tienes una clase por semana, siempre el mismo día y a la misma hora, de 45 minutos.',
-  ],
-  [
-    '¿Cuántas clases son?',
-    'Cada escuela tiene 6 módulos de 6 clases: 36 clases en total. Cada módulo dura 6 semanas y la escuela completa, unos 8 meses.',
-  ],
-  [
-    '¿Cuánto cuesta?',
-    `El aporte es de ${pesos(APORTE.modulo)} por módulo o ${pesos(APORTE.clase)} por clase. Lo envías a la llave Bre-B ${APORTE.llave}, a nombre de ${APORTE.titular}.`,
-  ],
-  [
-    '¿Me puedo inscribir en más de una escuela?',
-    'Sí. Las del lunes y las del viernes van en horarios distintos, así que puedes tomar una el lunes y otra el viernes. Si te inscribes en Predicadores, Líderes de Célula o Alcance, los módulos de la Escuela de Líderes vienen incluidos.',
-  ],
-  [
-    'Ya empezaron las clases, ¿todavía puedo entrar?',
-    'Sí. Inscríbete y te ubicamos en el módulo que corresponde.',
-  ],
-  [
-    '¿Qué necesito para las clases?',
-    'Un celular o un computador con internet y la aplicación de Google Meet. Antes de cada clase recibes el enlace para entrar.',
-  ],
-  [
-    '¿Dónde recibo los enlaces y las novedades?',
-    <>
-      En el canal oficial de WhatsApp de FORMA.{' '}
-      <a href={CANAL_WHATSAPP} target="_blank" rel="noreferrer">
-        Unirme al canal
-      </a>
-    </>,
-  ],
-  ['¿Recibo algún certificado?', 'Sí. MZ Formación certifica a quien termina la escuela.'],
 ]
 
 /**
@@ -429,12 +392,22 @@ export default function Landing({ conSesion, inicial }: { conSesion: boolean; in
         <div className="forma-wrap">
           <h2>Preguntas frecuentes</h2>
           <div>
-            {PREGUNTAS.map(([pregunta, respuesta]) => (
+            {PREGUNTAS.map(({ pregunta, respuesta, enlace }) => (
               <details key={pregunta} name="preguntas">
                 <summary>
                   {pregunta} <Plus size={22} aria-hidden />
                 </summary>
-                <p>{respuesta}</p>
+                <p>
+                  {respuesta}
+                  {enlace && (
+                    <>
+                      {' '}
+                      <a href={enlace.href} target="_blank" rel="noreferrer">
+                        {enlace.texto}
+                      </a>
+                    </>
+                  )}
+                </p>
               </details>
             ))}
           </div>

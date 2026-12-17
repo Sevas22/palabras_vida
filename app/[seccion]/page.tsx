@@ -7,6 +7,8 @@ import PlayerProvider from '@/components/site/player-provider'
 import SiteHeader from '@/components/site/site-header'
 import SiteFooter from '@/components/site/site-footer'
 import ListaContenido from '@/components/site/lista-contenido'
+import DatosEstructurados from '@/components/datos-estructurados'
+import { imagenDeSeccion, migas, seo } from '@/lib/seo'
 
 /**
  * La página de cada subpágina: /predicaciones, /cartas-sin-filtro, etc.
@@ -26,10 +28,12 @@ export async function generateMetadata({ params }: Props) {
   const seccion = await getSeccionPorSlug(slug)
   if (!seccion) return { title: 'Página no encontrada · Palabras de Vida' }
 
-  return {
-    title: `${seccion.nombre} · Palabras de Vida`,
-    description: seccion.descripcion || seccion.lema || undefined,
-  }
+  return seo({
+    titulo: `${seccion.nombre} · Palabras de Vida`,
+    descripcion: seccion.descripcion || seccion.lema || `${seccion.nombre}, en Palabras de Vida.`,
+    ruta: seccion.href,
+    imagen: imagenDeSeccion(seccion.slug),
+  })
 }
 
 export default async function SeccionPage({ params }: Props) {
@@ -49,6 +53,7 @@ export default async function SeccionPage({ params }: Props) {
           } as React.CSSProperties
         }
       >
+        <DatosEstructurados datos={[migas(seccion.nombre, seccion.href)]} />
         <SiteHeader />
 
         <section className="seccion-hero">

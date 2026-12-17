@@ -103,6 +103,58 @@ export const WHATSAPP_SOPORTE =
   'https://wa.me/573502683239?text=Hola%2C%20env%C3%ADo%20el%20soporte%20de%20pago%20de%20FORMA'
 export const CANAL_WHATSAPP = 'https://whatsapp.com/channel/0029Vb9XdhIJJhzUxbslrc0d'
 
+/** A mano y no con Intl: servidor y navegador deben escribir exactamente lo mismo. */
+export const pesos = (n: number) => `$${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`
+
+/** Las lee la página, y también Google y los asistentes de IA (lib/seo, llms.txt). */
+export const PREGUNTAS: {
+  pregunta: string
+  respuesta: string
+  /** Lo que leen Google y la IA, si debe ser distinto. */
+  paraBuscadores?: string
+  enlace?: { texto: string; href: string }
+}[] = [
+  {
+    pregunta: '¿Cómo es la escuela?',
+    respuesta:
+      'Es virtual, por Google Meet. Tienes una clase por semana, siempre el mismo día y a la misma hora, de 45 minutos.',
+  },
+  {
+    pregunta: '¿Cuántas clases son?',
+    respuesta:
+      'Cada escuela tiene 6 módulos de 6 clases: 36 clases en total. Cada módulo dura 6 semanas y la escuela completa, unos 8 meses.',
+  },
+  {
+    pregunta: '¿Cuánto cuesta?',
+    respuesta: `El aporte es de ${pesos(APORTE.modulo)} por módulo o ${pesos(APORTE.clase)} por clase. Lo envías a la llave Bre-B ${APORTE.llave}, a nombre de ${APORTE.titular}.`,
+    // Sin la llave: si un día cambia, un asistente podría seguir dando la vieja.
+    paraBuscadores: `El aporte es de ${pesos(APORTE.modulo)} por módulo o ${pesos(APORTE.clase)} por clase. Los datos de pago están en la página de la escuela.`,
+  },
+  {
+    pregunta: '¿Me puedo inscribir en más de una escuela?',
+    respuesta:
+      'Sí. Las del lunes y las del viernes van en horarios distintos, así que puedes tomar una el lunes y otra el viernes. Si te inscribes en Predicadores, Líderes de Célula o Alcance, los módulos de la Escuela de Líderes vienen incluidos.',
+  },
+  {
+    pregunta: 'Ya empezaron las clases, ¿todavía puedo entrar?',
+    respuesta: 'Sí. Inscríbete y te ubicamos en el módulo que corresponde.',
+  },
+  {
+    pregunta: '¿Qué necesito para las clases?',
+    respuesta:
+      'Un celular o un computador con internet y la aplicación de Google Meet. Antes de cada clase recibes el enlace para entrar.',
+  },
+  {
+    pregunta: '¿Dónde recibo los enlaces y las novedades?',
+    respuesta: 'En el canal oficial de WhatsApp de FORMA.',
+    enlace: { texto: 'Unirme al canal', href: CANAL_WHATSAPP },
+  },
+  {
+    pregunta: '¿Recibo algún certificado?',
+    respuesta: 'Sí. MZ Formación certifica a quien termina la escuela.',
+  },
+]
+
 /** "lideres,alcance" → los slugs que existen, sin repetir. Lo que no exista se ignora. */
 export function leerEscuelas(valor: string | string[] | undefined | null): SlugEscuela[] {
   const pedidas = String(Array.isArray(valor) ? valor[0] : (valor ?? '')).split(',')

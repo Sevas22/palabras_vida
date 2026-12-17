@@ -4,11 +4,15 @@ import { getPublishedResources } from '@/lib/queries'
 import SiteHeader from '@/components/site/site-header'
 import SiteFooter from '@/components/site/site-footer'
 import ResourceCard from '@/components/site/resource-card'
+import DatosEstructurados from '@/components/datos-estructurados'
+import { migas, seo } from '@/lib/seo'
 
-export const metadata = {
-  title: 'Recursos · Palabras de Vida',
-  description: 'Guías de estudio, devocionales y material para acompañar tu camino.',
-}
+export const metadata = seo({
+  titulo: 'Recursos cristianos: guías y devocionales · Palabras de Vida',
+  descripcion: 'Guías de estudio, devocionales y lecturas cristianas para seguir creciendo entre domingo y domingo.',
+  ruta: '/recursos',
+  imagen: 'recursos',
+})
 
 export const revalidate = 60
 
@@ -24,6 +28,7 @@ export default async function RecursosPage() {
 
   return (
     <main>
+      <DatosEstructurados datos={[migas('Recursos', '/recursos')]} />
       <SiteHeader />
 
       <section className="page-hero wrap">

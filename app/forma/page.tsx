@@ -2,8 +2,19 @@ import Link from 'next/link'
 import { usuarioActual } from '@/lib/sesion'
 import FormaHeader from '@/components/forma/forma-header'
 import Landing from '@/components/forma/landing'
-import { leerEscuelas } from '@/lib/forma-contenido'
+import { ESCUELAS, PREGUNTAS, leerEscuelas } from '@/lib/forma-contenido'
+import DatosEstructurados from '@/components/datos-estructurados'
+import { datosDeForma, migas, seo } from '@/lib/seo'
 import './landing.css'
+
+export const metadata = seo({
+  titulo: 'FORMA, escuela virtual de líderes y predicadores · Mazurén',
+  descripcion:
+    'Escuela bíblica virtual para líderes, predicadores, líderes de célula y equipos de alcance. Seis módulos y una clase por semana. Inscríbete.',
+  ruta: '/forma',
+  imagen: 'forma',
+  alt: 'FORMA, Escuela de Formación Mazurén',
+})
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +27,7 @@ export default async function FormaPage({ searchParams }: Props) {
 
   return (
     <>
+      <DatosEstructurados datos={[...datosDeForma(ESCUELAS, PREGUNTAS), migas('Escuela FORMA', '/forma')]} />
       <FormaHeader usuario={usuario} />
       <main>
         <Landing conSesion={Boolean(usuario)} inicial={inicial} />

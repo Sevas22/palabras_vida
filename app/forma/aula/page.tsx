@@ -1,3 +1,4 @@
+import { NO_INDEXAR } from '@/lib/seo'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import {
@@ -24,7 +25,7 @@ import { usuarioActual } from '@/lib/sesion'
 import SalirBoton from '@/components/forma/salir-boton'
 import Marca from '@/components/marca'
 
-export const metadata = { title: 'Mi aula · FORMA' }
+export const metadata = { ...NO_INDEXAR, title: 'Mi aula · FORMA' }
 export const dynamic = 'force-dynamic'
 
 // ─────────────────────────────────────────────────────────────────────────

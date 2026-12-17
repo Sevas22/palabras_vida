@@ -1,3 +1,4 @@
+import { NO_INDEXAR } from '@/lib/seo'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { Check, ChevronLeft, Clock3 } from 'lucide-react'
@@ -10,7 +11,7 @@ import PagoModuloForm from '@/components/forma/pago-modulo-form'
 
 type Props = { params: Promise<{ id: string }> }
 
-export const metadata = { title: 'Pagar módulo · FORMA' }
+export const metadata = { ...NO_INDEXAR, title: 'Pagar módulo · FORMA' }
 export const dynamic = 'force-dynamic'
 
 /**

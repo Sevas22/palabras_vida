@@ -1,3 +1,4 @@
+import { NO_INDEXAR } from '@/lib/seo'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
@@ -7,7 +8,7 @@ import { escuelasPedidas } from '@/lib/usuarios'
 import { leerEscuelas } from '@/lib/forma-contenido'
 import InscripcionForm from '@/components/forma/inscripcion-form'
 
-export const metadata = { title: 'Mi inscripción · FORMA' }
+export const metadata = { ...NO_INDEXAR, title: 'Mi inscripción · FORMA' }
 export const dynamic = 'force-dynamic'
 
 type Props = { searchParams: Promise<{ escuelas?: string | string[] }> }

@@ -3,9 +3,15 @@ import { redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { usuarioActual } from '@/lib/sesion'
 import { conEscuelas, leerEscuelas } from '@/lib/forma-contenido'
+import { seo } from '@/lib/seo'
 import RegistroForm from '@/components/forma/registro-form'
 
-export const metadata = { title: 'Inscribirme · FORMA' }
+export const metadata = seo({
+  titulo: 'Inscripciones a la Escuela FORMA · Mazurén',
+  descripcion: 'Crea tu cuenta, elige una o varias escuelas y empieza a estudiar en FORMA, la Escuela de Formación Mazurén.',
+  ruta: '/forma/registro',
+  imagen: 'forma',
+})
 export const dynamic = 'force-dynamic'
 
 type Props = { searchParams: Promise<{ escuelas?: string | string[] }> }

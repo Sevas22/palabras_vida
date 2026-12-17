@@ -5,6 +5,9 @@ import { getResourceBySlug } from '@/lib/queries'
 import { formatDate } from '@/lib/format'
 import SiteHeader from '@/components/site/site-header'
 import SiteFooter from '@/components/site/site-footer'
+import DatosEstructurados from '@/components/datos-estructurados'
+import { migas, seo } from '@/lib/seo'
+import { SITIO } from '@/lib/sitio'
 
 export const revalidate = 60
 
@@ -15,10 +18,13 @@ export async function generateMetadata({ params }: Props) {
   const recurso = await getResourceBySlug(slug)
   if (!recurso) return { title: 'Recurso no encontrado · Palabras de Vida' }
 
-  return {
-    title: `${recurso.title} · Palabras de Vida`,
-    description: recurso.description || undefined,
-  }
+  return seo({
+    titulo: `${recurso.title} · Palabras de Vida`,
+    descripcion: recurso.description || `${recurso.title}: una lectura de Palabras de Vida.`,
+    ruta: `/recursos/${recurso.slug}`,
+    imagen: 'recursos',
+    tipo: 'article',
+  })
 }
 
 export default async function RecursoPage({ params }: Props) {
@@ -35,6 +41,22 @@ export default async function RecursoPage({ params }: Props) {
 
   return (
     <main>
+      <DatosEstructurados
+        datos={[
+          {
+            '@type': 'Article',
+            headline: recurso.title,
+            description: recurso.description || undefined,
+            url: `${SITIO}/recursos/${recurso.slug}`,
+            image: `${SITIO}/og/recursos.jpg`,
+            inLanguage: 'es',
+            datePublished: recurso.published_at ?? recurso.created_at,
+            dateModified: recurso.updated_at,
+            author: { '@type': 'Organization', name: 'Palabras de Vida', url: `${SITIO}/` },
+          },
+          migas(recurso.title, `/recursos/${recurso.slug}`, { nombre: 'Recursos', ruta: '/recursos' }),
+        ]}
+      />
       <SiteHeader />
 
       <article className="reading wrap">

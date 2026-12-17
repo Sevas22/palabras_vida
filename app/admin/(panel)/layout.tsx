@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation'
 import { Inter } from 'next/font/google'
 import { esAdministrador } from '@/lib/guardia'
 import AdminSidebar from '@/components/admin/admin-sidebar'
+import { NO_INDEXAR } from '@/lib/seo'
+
+export const metadata = NO_INDEXAR
 
 /**
  * Puerta y armazón del panel. Cada ruta de /api/admin vuelve a verificar la

@@ -17,7 +17,17 @@ import Encuentros from '@/components/inicio/encuentros'
 import FormaBanda from '@/components/inicio/forma-banda'
 import AntesDelAlba from '@/components/inicio/antes-del-alba'
 import TituloBanner from '@/components/inicio/titulo-banner'
+import DatosEstructurados from '@/components/datos-estructurados'
+import { DATOS_SITIO, seo } from '@/lib/seo'
 import './inicio.css'
+
+export const metadata = seo({
+  titulo: 'Palabras de Vida | Prédicas, oración en vivo y Escuela FORMA',
+  descripcion:
+    'Prédicas, conversaciones honestas, oración en vivo cada mañana y la Escuela FORMA. Una comunidad cristiana para volver a encontrar esperanza.',
+  ruta: '/',
+  alt: 'Palabras de Vida: hay una palabra para ti',
+})
 
 // El contenido se refresca cada minuto sin tener que reconstruir el sitio.
 export const revalidate = 60
@@ -33,6 +43,7 @@ export default async function Page() {
   return (
     <PlayerProvider>
       <main id="inicio" className="inicio">
+        <DatosEstructurados datos={DATOS_SITIO} />
         <section className="inicio-portada">
           <SiteHeader tono="oscuro" />
 

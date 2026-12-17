@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
+import { seo } from '@/lib/seo'
 
 /**
  * FORMA vive dentro del mismo proyecto que el sitio de la iglesia pero no
@@ -18,9 +19,15 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'FORMA · Escuela de Formación Mazurén',
-  description:
-    'Hasta que Cristo sea formado. Cuatro escuelas para formar líderes, predicadores, líderes de célula y equipos de alcance.',
+  ...seo({
+    titulo: 'FORMA · Escuela de Formación Mazurén',
+    descripcion:
+      'Escuela bíblica virtual para líderes, predicadores, líderes de célula y equipos de alcance. Una clase por semana.',
+    ruta: '/forma',
+    imagen: 'forma',
+  }),
+  // Cada página pública de la escuela declara la suya.
+  alternates: null,
 }
 
 export const viewport: Viewport = {

@@ -1,6 +1,8 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Anton, Archivo, Literata } from 'next/font/google'
+import Medicion from '@/components/medicion'
+import { seo } from '@/lib/seo'
+import { GOOGLE_VERIFICACION, SITIO } from '@/lib/sitio'
 import './globals.css'
 
 // Archivo con su eje de ancho: titulares comprimidos y texto normal, una
@@ -12,9 +14,15 @@ const anton = Anton({ subsets: ['latin'], weight: '400', variable: '--f-anton' }
 const literata = Literata({ subsets: ['latin'], style: ['normal', 'italic'], variable: '--f-literata' })
 
 export const metadata: Metadata = {
-  title: 'Palabras de Vida | Una palabra para tu vida',
-  description: 'Mensajes, podcasts, recursos y comunidad para caminar con propósito.',
-  generator: 'v0.app',
+  // Sin dirección oficial aquí: la heredarían páginas que no son el inicio.
+  ...seo({
+    titulo: 'Palabras de Vida | Una palabra para tu vida',
+    descripcion: 'Prédicas, conversaciones, oración en vivo y comunidad para caminar con propósito.',
+    ruta: '/',
+  }),
+  alternates: null,
+  metadataBase: new URL(SITIO),
+  verification: GOOGLE_VERIFICACION ? { google: GOOGLE_VERIFICACION } : undefined,
 }
 
 export const viewport: Viewport = {
@@ -30,5 +38,5 @@ export const viewport: Viewport = {
  * consola de cada página. Por eso la condición es VERCEL y no NODE_ENV.
  */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="es" className={`bg-[#f7f5f0] ${archivo.variable} ${literata.variable} ${anton.variable}`}><body className="antialiased">{children}{process.env.VERCEL === '1' && <Analytics />}</body></html>
+  return <html lang="es" className={`bg-[#f7f5f0] ${archivo.variable} ${literata.variable} ${anton.variable}`}><body className="antialiased">{children}<Medicion vercel={process.env.VERCEL === '1'} /></body></html>
 }

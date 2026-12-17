@@ -1,3 +1,4 @@
+import { NO_INDEXAR } from '@/lib/seo'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Clock3, Download, FileText, Image as Iconoimagen, Lock, Link2 } from 'lucide-react'
@@ -10,7 +11,7 @@ import { usuarioActual } from '@/lib/sesion'
 
 type Props = { params: Promise<{ id: string }> }
 
-export const metadata = { title: 'Clase · FORMA' }
+export const metadata = { ...NO_INDEXAR, title: 'Clase · FORMA' }
 export const dynamic = 'force-dynamic'
 
 const ICONO_MATERIAL = {
